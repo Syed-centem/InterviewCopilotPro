@@ -18,6 +18,7 @@ import javax.inject.Singleton
 sealed interface CopilotCommand {
     data object ForceAnswer : CopilotCommand
     data object FollowUpElaborate : CopilotCommand
+    data class SimulateQuestion(val question: String) : CopilotCommand
     data class SolveSnapBitmap(val bitmap: Bitmap) : CopilotCommand
     data object SwapSpeakers : CopilotCommand
     data object TogglePause : CopilotCommand
@@ -40,11 +41,20 @@ class SessionBus @Inject constructor() {
     private val _aiAnswerState = MutableStateFlow<AiAnswerState>(AiAnswerState.Idle)
     val aiAnswerState: StateFlow<AiAnswerState> = _aiAnswerState.asStateFlow()
 
+    private val _answerHistory = MutableStateFlow<List<AiAnswerState.Complete>>(emptyList())
+    val answerHistory: StateFlow<List<AiAnswerState.Complete>> = _answerHistory.asStateFlow()
+
+    private val _selectedHistoryIndex = MutableStateFlow<Int?>(null)
+    val selectedHistoryIndex: StateFlow<Int?> = _selectedHistoryIndex.asStateFlow()
+
     private val _overlayVisible = MutableStateFlow(false)
     val overlayVisible: StateFlow<Boolean> = _overlayVisible.asStateFlow()
 
     private val _overlayPanicHidden = MutableStateFlow(false)
     val overlayPanicHidden: StateFlow<Boolean> = _overlayPanicHidden.asStateFlow()
+
+    private val _pendingPracticeQuestion = MutableStateFlow<String?>(null)
+    val pendingPracticeQuestion: StateFlow<String?> = _pendingPracticeQuestion.asStateFlow()
 
     private val _commands = MutableSharedFlow<CopilotCommand>(
         replay = 0,
@@ -71,10 +81,25 @@ class SessionBus @Inject constructor() {
     fun clearTranscripts() {
         _livePartialTurn.value = null
         _transcriptTurns.value = emptyList()
+        _answerHistory.value = emptyList()
+        _selectedHistoryIndex.value = null
     }
 
     fun setAiAnswerState(state: AiAnswerState) {
         _aiAnswerState.value = state
+        if (state is AiAnswerState.Streaming) {
+            _selectedHistoryIndex.value = null
+        } else if (state is AiAnswerState.Complete) {
+            _answerHistory.update { list ->
+                (list + state).takeLast(25)
+            }
+            _selectedHistoryIndex.value = null
+        }
+    }
+
+    fun selectAnswerHistoryIndex(index: Int?) {
+        val list = _answerHistory.value
+        _selectedHistoryIndex.value = if (index != null && index in list.indices) index else null
     }
 
     fun setOverlayVisible(visible: Boolean) {
@@ -88,5 +113,15 @@ class SessionBus @Inject constructor() {
 
     fun sendCommand(command: CopilotCommand) {
         _commands.tryEmit(command)
+    }
+
+    fun setPendingPracticeQuestion(question: String) {
+        _pendingPracticeQuestion.value = question
+    }
+
+    fun consumePendingPracticeQuestion(): String? {
+        val q = _pendingPracticeQuestion.value
+        _pendingPracticeQuestion.value = null
+        return q
     }
 }

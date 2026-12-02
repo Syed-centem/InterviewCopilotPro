@@ -3,202 +3,243 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>InterviewCopilot Pro — Native Android AI Interview Copilot</title>
-  <style>
-    :root {
-      --bg: #000000;
-      --card: #080b10;
-      --border: #1e293b;
-      --emerald: #34d399;
-      --cyan: #38bdf8;
-      --amber: #f59e0b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      line-height: 1.6;
-      padding: 40px 20px 80px;
-    }
-    .container { max-width: 980px; margin: 0 auto; }
-    .badge {
-      display: inline-block;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(52, 211, 153, 0.12);
-      border: 1px solid rgba(52, 211, 153, 0.4);
-      color: var(--emerald);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      margin-bottom: 18px;
-    }
-    h1 {
-      font-size: clamp(2rem, 5vw, 3.4rem);
-      font-weight: 800;
-      line-height: 1.1;
-      margin-bottom: 16px;
-      background: linear-gradient(90deg, #ffffff 0%, #34d399 55%, #38bdf8 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    .subtitle {
-      font-size: 1.15rem;
-      color: var(--muted);
-      max-width: 720px;
-      margin-bottom: 28px;
-    }
-    .cta-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      margin-bottom: 48px;
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 13px 22px;
-      border-radius: 12px;
-      font-weight: 700;
-      text-decoration: none;
-      font-size: 0.95rem;
-      transition: transform 0.15s ease, opacity 0.15s ease;
-    }
-    .btn:hover { transform: translateY(-1px); opacity: 0.92; }
-    .btn-primary { background: var(--emerald); color: #000000; }
-    .btn-secondary {
-      background: var(--card);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-      gap: 18px;
-      margin-bottom: 42px;
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px;
-    }
-    .card h3 {
-      font-size: 1.05rem;
-      margin-bottom: 8px;
-      color: #ffffff;
-    }
-    .card p { font-size: 0.92rem; color: var(--muted); }
-    .pill {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--cyan);
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      margin-bottom: 6px;
-      display: block;
-    }
-    .specs {
-      background: #05070a;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 24px;
-    }
-    .specs h2 { font-size: 1.25rem; margin-bottom: 12px; }
-    .specs ul { list-style: none; display: grid; gap: 8px; color: var(--muted); font-size: 0.93rem; }
-    .specs li strong { color: var(--text); }
-    footer {
-      margin-top: 48px;
-      color: #64748b;
-      font-size: 0.85rem;
-      text-align: center;
-    }
-  </style>
+  <title>InterviewCopilot Pro — AI Interview Copilot (Android &amp; Web)</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="container">
-    <span class="badge">Android Min SDK 29 &bull; Target SDK 35 &bull; Gemini 2.5 Flash</span>
-    <h1>InterviewCopilot Pro</h1>
-    <p class="subtitle">
-      Pure OLED Black, ultra-low-latency native Android AI interview copilot. Dual-mode audio pipeline,
-      real-time adaptive STAR/Technical/Coding teleprompter, CameraX Snap &amp; Solve, and stealth floating overlay.
-    </p>
-
-    <div class="cta-row">
-      <a class="btn btn-primary" href="https://github.com/Syed-centem/InterviewCopilotPro/releases/latest/download/app-debug.apk">Download Android App (.apk)</a>
-      <a class="btn btn-secondary" href="https://github.com/Syed-centem/InterviewCopilotPro">View Source on GitHub</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#">
+        <span class="brand-mark">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="9" width="2.5" height="6" rx="1" fill="#34d399"/>
+            <rect x="7.5" y="5" width="2.5" height="14" rx="1" fill="#34d399"/>
+            <rect x="12" y="2" width="2.5" height="20" rx="1" fill="#34d399"/>
+            <rect x="16.5" y="6" width="2.5" height="12" rx="1" fill="#38bdf8"/>
+            <circle cx="20.5" cy="5.5" r="2" fill="#38bdf8"/>
+          </svg>
+        </span>
+        <span>InterviewCopilot Pro</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#live-copilot">Web Copilot</a>
+        <a href="#screenshots">Screens</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#install">Install APK</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="https://github.com/Syed-centem/InterviewCopilotPro/releases/latest/download/app-debug.apk">Download APK</a>
     </div>
+  </header>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:44px;">
-      <div class="card" style="padding:14px;text-align:center;">
-        <img src="screenshots/teleprompter.png" alt="Eye-Contact Teleprompter" style="width:100%;border-radius:12px;border:1px solid #1e293b;margin-bottom:10px;" />
-        <div style="font-size:13px;font-weight:700;color:#6ee7b7;">Eye-Contact Teleprompter</div>
-      </div>
-      <div class="card" style="padding:14px;text-align:center;">
-        <img src="screenshots/overlay.png" alt="Stealth Floating Overlay" style="width:100%;border-radius:12px;border:1px solid #1e293b;margin-bottom:10px;" />
-        <div style="font-size:13px;font-weight:700;color:#38bdf8;">Stealth Floating Overlay</div>
-      </div>
-      <div class="card" style="padding:14px;text-align:center;">
-        <img src="screenshots/vault.png" alt="Persona & Top-15 Vault" style="width:100%;border-radius:12px;border:1px solid #1e293b;margin-bottom:10px;" />
-        <div style="font-size:13px;font-weight:700;color:#6ee7b7;">Persona &amp; Top-15 Vault</div>
-      </div>
-      <div class="card" style="padding:14px;text-align:center;">
-        <img src="screenshots/coach_byok.png" alt="Coach Scorecard & BYOK" style="width:100%;border-radius:12px;border:1px solid #1e293b;margin-bottom:10px;" />
-        <div style="font-size:13px;font-weight:700;color:#38bdf8;">Coach Scorecard &amp; BYOK</div>
-      </div>
-    </div>
+  <main class="container">
+    <section class="hero">
+      <div class="badge"><span class="pulse-dot"></span> Android Min SDK 29 &bull; Target SDK 35 &bull; Gemini 2.5 Flash &bull; Deepgram Nova-3</div>
+      <h1>Sub-Second AI Interview Copilot — Built for Eye Contact.</h1>
+      <p class="subtitle">
+        Flagship native Android app (Kotlin, Jetpack Compose Material 3, Hilt, Room, CameraX) with an interactive browser studio.
+        Captures live audio inside a persistent Foreground Service, pins 3 glanceable anchor bullets in 0.5s, and streams adaptive STAR, Technical, or Coding scripts.
+      </p>
 
-    <div class="grid">
-      <div class="card">
-        <span class="pill">Dual-Mode Audio FGS</span>
-        <h3>On-Device + Deepgram Nova-3</h3>
-        <p>Persistent Foreground Service supporting zero-cost Android SpeechRecognizer (anti-5s timeout loop) and Deepgram Nova-3 WebSocket diarization with AudioPlaybackCapture.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/Syed-centem/InterviewCopilotPro/releases/latest/download/app-debug.apk">&#11015; Download Android App (.apk)</a>
+        <a class="btn btn-cyan" href="#live-copilot">&#9889; Launch Web Copilot Studio</a>
+        <a class="btn btn-secondary" href="https://github.com/Syed-centem/InterviewCopilotPro">View Source on GitHub</a>
       </div>
-      <div class="card">
-        <span class="pill">Gemini 2.5 Flash</span>
-        <h3>Adaptive 0.5s Anchor Bullets</h3>
-        <p>Classifies Behavioral (STAR), Technical (TL;DR &rarr; Mechanisms), Coding (Big-O + Code), or suppresses small talk while pinning 3 bold anchor bullets.</p>
-      </div>
-      <div class="card">
-        <span class="pill">Multimodal Vision</span>
-        <h3>1-Tap Snap &amp; Solve</h3>
-        <p>CameraX and optional screen capture compress whiteboard or coding problems and stream solutions alongside live transcript context.</p>
-      </div>
-      <div class="card">
-        <span class="pill">Stealth Overlay</span>
-        <h3>Floating Bubble &amp; Panic Hide</h3>
-        <p>Draggable, resizable translucent Compose overlay over Zoom, Google Meet, or Teams with live opacity slider and instant Panic Hide.</p>
-      </div>
-      <div class="card">
-        <span class="pill">Knowledge Vault</span>
-        <h3>Personas, STAR Bank &amp; Top-15</h3>
-        <p>Room DB profiles for Resume, Job Description, Company Values, STAR Story Bank, and pre-interview Top-15 Question Predictor.</p>
-      </div>
-      <div class="card">
-        <span class="pill">Coach &amp; BYOK</span>
-        <h3>Scorecards &amp; Encrypted Keys</h3>
-        <p>Post-interview analytics with filler-word alerts plus AES-256-GCM encrypted API key storage and live latency diagnostics.</p>
-      </div>
-    </div>
 
-    <div class="specs">
-      <h2>Quick Start (BYOK)</h2>
-      <ul>
-        <li><strong>1. Install APK:</strong> Download <code>app-debug.apk</code> from GitHub Releases or build locally with <code>./gradlew assembleDebug</code>.</li>
-        <li><strong>2. Add API Keys:</strong> Open the <strong>Settings</strong> tab, paste your Gemini API key (and optional Deepgram key), and tap <strong>Test Latency</strong>.</li>
-        <li><strong>3. Load Vault:</strong> Paste your Resume, JD, and STAR stories in <strong>Vault</strong>, then run <strong>Predict Top 15 Likely Questions</strong>.</li>
-        <li><strong>4. Go Live:</strong> Tap <strong>LISTEN</strong> in <strong>Copilot</strong> and toggle the stealth floating overlay when on a call.</li>
-      </ul>
-    </div>
+      <div class="stats-strip">
+        <div class="stat-box"><div class="stat-val">13 Modules</div><div class="stat-lbl">Clean Architecture + Hilt DI</div></div>
+        <div class="stat-box"><div class="stat-val">Dual STT</div><div class="stat-lbl">On-Device + Deepgram Nova-3 WS</div></div>
+        <div class="stat-box"><div class="stat-val">0.5s Anchors</div><div class="stat-lbl">3-Bullet Glanceable Summary</div></div>
+        <div class="stat-box"><div class="stat-val">100% Free</div><div class="stat-lbl">BYOK Local AES-256-GCM Vault</div></div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE WEB COPILOT STUDIO -->
+    <section id="live-copilot">
+      <div class="section-head">
+        <div>
+          <h2>Interactive Web Copilot Studio</h2>
+          <p>Test instant demo scenarios right now, or paste your free Gemini API key to stream live answers from your own Resume &amp; mic.</p>
+        </div>
+        <span id="modeBadge" style="font-size:12px;font-weight:800;letter-spacing:0.06em;"></span>
+      </div>
+
+      <div class="studio">
+        <div class="panel">
+          <div class="panel-title">
+            <span>Controls &amp; BYOK Context</span>
+            <button id="saveVaultBtn" class="btn btn-secondary btn-sm" type="button">Save Key &amp; Vault</button>
+          </div>
+
+          <div>
+            <label class="field-label" for="geminiKey">Gemini 2.5 Flash API Key (optional — stays in your browser localStorage)</label>
+            <input id="geminiKey" class="input" type="password" placeholder="AIzaSy... (leave blank for Instant Demo Mode)" />
+          </div>
+
+          <div class="row-gap">
+            <button id="micBtn" class="btn btn-primary btn-sm" type="button">&#127897; Start Live Mic</button>
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+              &#128247; Snap Image
+              <input id="snapInput" type="file" accept="image/*" style="display:none;" />
+            </label>
+          </div>
+
+          <div>
+            <label class="field-label" for="questionInput">Ask / Simulate Interviewer Question</label>
+            <div class="row-gap">
+              <input id="questionInput" class="input" style="flex:1;" type="text" placeholder="e.g. Explain how you scaled real-time streaming..." />
+              <button id="askBtn" class="btn btn-cyan btn-sm" type="button">Stream</button>
+            </div>
+          </div>
+
+          <div>
+            <span class="field-label">Quick Presets (Click to Stream):</span>
+            <div class="chip-row">
+              <button class="chip" type="button" data-preset="behavioral">Behavioral (STAR)</button>
+              <button class="chip" type="button" data-preset="technical">Technical Deep-Dive</button>
+              <button class="chip" type="button" data-preset="coding">Coding + Big-O</button>
+              <button class="chip" type="button" data-preset="smalltalk">Small-Talk Filter</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label" for="resumeText">Candidate Resume &amp; Metrics</label>
+            <textarea id="resumeText" class="textarea">8+ years building low-latency Kotlin/Android apps (10M+ MAU, 99.96% crash-free). Cut live audio p95 latency from 1.8s to 430ms with Typed Foreground Services + OkHttp WebSockets.</textarea>
+          </div>
+
+          <div>
+            <label class="field-label" for="jdText">Target Job Description</label>
+            <textarea id="jdText" class="textarea" style="min-height:58px;">Staff Android &amp; AI Systems Engineer: Jetpack Compose, Clean Architecture, Coroutines, real-time audio/video, Gemini SDK.</textarea>
+          </div>
+        </div>
+
+        <div class="teleprompter-panel">
+          <div class="tp-transcript">
+            <div class="tp-status-row">
+              <span id="sttLabel">Standby — Ready for Voice or Preset</span>
+              <div id="eqBars" class="eq"><span></span><span></span><span></span><span></span></div>
+            </div>
+            <div id="transcriptBox" style="color:#cbd5e1;display:flex;flex-direction:column;gap:4px;">
+              <span style="color:#52525b;">Live transcript turns appear here…</span>
+            </div>
+          </div>
+
+          <div class="tp-hero">
+            <div class="tp-meta">
+              <span id="tpCategory" class="cat-pill">TELEPROMPTER READY</span>
+              <div class="row-gap">
+                <span id="tpTtfb" class="ttfb-pill"></span>
+                <button id="followUpBtn" class="btn btn-secondary btn-sm" type="button">Follow-Up</button>
+                <button id="copyBtn" class="btn btn-secondary btn-sm" type="button">Copy Script</button>
+              </div>
+            </div>
+
+            <div id="anchorsBox" class="anchors-box" style="display:none;"></div>
+
+            <div id="scriptScroll" class="script-scroll" style="font-size:16px;">
+              <span style="color:#64748b;">Pick any quick preset on the left, start your microphone, or enter your Gemini API key to stream tailored responses in real time.</span>
+            </div>
+
+            <div class="tp-controls">
+              <div class="row-gap">
+                <span>Font: <strong id="fontVal">16px</strong></span>
+                <input id="fontSlider" type="range" min="13" max="26" value="16" />
+              </div>
+              <div class="row-gap">
+                <span>Auto-Scroll: <strong id="scrollVal">Off</strong></span>
+                <input id="scrollSlider" type="range" min="0" max="2.5" step="0.5" value="0" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANDROID SCREENSHOT GALLERY -->
+    <section id="screenshots">
+      <div class="section-head">
+        <div>
+          <h2>Android OLED App Screens</h2>
+          <p>Click any screen to inspect the pure `#000000` OLED Jetpack Compose layout.</p>
+        </div>
+      </div>
+
+      <div class="shots-grid">
+        <div class="shot-card">
+          <img src="screenshots/teleprompter.png" alt="Eye-Contact Teleprompter" />
+          <h3>Eye-Contact Teleprompter</h3>
+          <p>20/80 transcript &amp; hero split with 3-bullet anchors, audio equalizer, and Answer History stack.</p>
+        </div>
+        <div class="shot-card">
+          <img src="screenshots/overlay.png" alt="Stealth Floating Overlay" />
+          <h3>Stealth Floating Overlay</h3>
+          <p>Draggable, resizable Compose bubble over Meet/Zoom/Teams with opacity slider &amp; Panic Hide.</p>
+        </div>
+        <div class="shot-card">
+          <img src="screenshots/vault.png" alt="Persona & Top-15 Vault" />
+          <h3>Persona &amp; Top-15 Vault</h3>
+          <p>Room DB profiles, STAR Story Bank, searchable Top-15 Predictor, and 1-tap Practice mode.</p>
+        </div>
+        <div class="shot-card">
+          <img src="screenshots/coach_byok.png" alt="Coach Scorecard & BYOK" />
+          <h3>Coach Scorecard &amp; BYOK</h3>
+          <p>Post-interview filler-word alerts, shareable report, AES-256-GCM vault, and latency diagnostics.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ARCHITECTURE -->
+    <section id="architecture">
+      <div class="section-head">
+        <div>
+          <h2>Flagship Engineering Stack</h2>
+          <p>Built for Android 10–15 reliability, low latency, and zero cloud lock-in.</p>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <span class="pill-tag">Foreground Service</span>
+          <h3>Dynamic API 34/35 Audio</h3>
+          <p>Starts with <code>MICROPHONE</code> type and upgrades to <code>MEDIA_PROJECTION</code> after consent, capturing 16kHz PCM + meeting audio via <code>AudioPlaybackCapture</code>.</p>
+        </div>
+        <div class="card">
+          <span class="pill-tag">Dual STT Engines</span>
+          <h3>On-Device + Deepgram Nova-3</h3>
+          <p>Engine A adds a 120ms auto-restart + 14s OEM watchdog to beat Android's 5s timeout; Engine B streams PCM over OkHttp WS with speaker diarization.</p>
+        </div>
+        <div class="card">
+          <span class="pill-tag">Gemini 2.5 Flash</span>
+          <h3>Context Caching &amp; Vision</h3>
+          <p>Caches large Resume/STAR vaults in <code>v1beta/cachedContents</code>, suppresses small talk automatically, and solves CameraX whiteboard snaps.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- INSTALL GUIDE -->
+    <section id="install">
+      <div class="section-head">
+        <div>
+          <h2>Install on Android (100% Free)</h2>
+          <p>Direct APK release built by GitHub Actions — zero Play Store fee required.</p>
+        </div>
+      </div>
+      <div class="card">
+        <p style="margin-bottom:8px;"><strong>1. Download APK:</strong> Tap <a href="https://github.com/Syed-centem/InterviewCopilotPro/releases/latest/download/app-debug.apk" style="color:var(--emerald);font-weight:700;">Download Android App (.apk)</a> on your phone (Android 10 / API 29+).</p>
+        <p style="margin-bottom:8px;"><strong>2. Allow Install:</strong> Open <code>app-debug.apk</code>, allow installs from your browser, and tap <strong>Install</strong>.</p>
+        <p><strong>3. Configure BYOK:</strong> Open <strong>Settings → Get free Gemini API Key at Google AI Studio</strong>, paste your key, and tap <strong>Test Latency</strong>.</p>
+      </div>
+    </section>
 
     <footer>
-      InterviewCopilot Pro &bull; Built with Kotlin, Jetpack Compose Material 3, Hilt, Room &amp; CameraX
+      <span>InterviewCopilot Pro &bull; Kotlin, Jetpack Compose Material 3, Hilt, Room, OkHttp, CameraX</span>
+      <span><a href="https://github.com/Syed-centem/InterviewCopilotPro">GitHub</a> &bull; <a href="https://syed-centem.github.io/InterviewCopilotPro/">GitHub Pages Mirror</a></span>
     </footer>
+  </main>
+
+  <div id="lightbox" class="lightbox">
+    <img id="lightboxImg" src="" alt="Screenshot preview" />
   </div>
+
+  <script src="app.js"></script>
 </body>
 </html>

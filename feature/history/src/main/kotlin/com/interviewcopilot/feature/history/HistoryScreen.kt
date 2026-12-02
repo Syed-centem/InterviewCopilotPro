@@ -1,5 +1,6 @@
 package com.interviewcopilot.feature.history
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -122,6 +125,10 @@ private fun SessionDetailView(
     onGenerateScorecard: () -> Unit
 ) {
     val session = state.selectedSession ?: return
+    val context = LocalContext.current
+    val avgLatency = if (state.suggestions.isNotEmpty()) {
+        state.suggestions.map { it.latencyMs }.average().toLong()
+    } else null
 
     Column(
         modifier = Modifier
@@ -130,11 +137,41 @@ private fun SessionDetailView(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White)
+                }
+                Column {
+                    Text(session.personaName, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    if (avgLatency != null) {
+                        Text("Avg AI TTFB: ${avgLatency}ms • ${state.suggestions.size} answers", color = Color(0xFF34D399), fontSize = 11.sp)
+                    }
+                }
             }
-            Text(session.personaName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            IconButton(onClick = {
+                val report = buildString {
+                    appendLine("InterviewCopilot Pro — ${session.personaName}")
+                    state.scorecard?.let { sc ->
+                        appendLine("Score: ${sc.overallScore}/100")
+                        appendLine("Coach: ${sc.coachingAdvice}")
+                    }
+                    appendLine("\n--- Transcript ---")
+                    state.turns.forEach { appendLine("[${it.speaker.name}] ${it.text}") }
+                }
+                val share = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Interview Report: ${session.personaName}")
+                    putExtra(Intent.EXTRA_TEXT, report)
+                }
+                context.startActivity(Intent.createChooser(share, "Export Interview Report"))
+            }) {
+                Icon(Icons.Default.Share, contentDescription = "Export Session", tint = Color(0xFF38BDF8))
+            }
         }
 
         Button(

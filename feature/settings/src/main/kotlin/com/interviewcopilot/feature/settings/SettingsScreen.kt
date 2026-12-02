@@ -1,5 +1,8 @@
 package com.interviewcopilot.feature.settings
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -13,8 +16,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.NetworkCheck
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -29,6 +34,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -52,6 +59,8 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val overlayGranted = Settings.canDrawOverlays(context)
     var showGemini by remember { mutableStateOf(false) }
     var showDeepgram by remember { mutableStateOf(false) }
 
@@ -124,19 +133,19 @@ fun SettingsScreen(
                     colors = fieldColors
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = viewModel::saveKeys,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34D399), contentColor = Color.Black)
                     ) {
-                        Text("Save Keys", fontWeight = FontWeight.Bold)
+                        Text("Save", fontWeight = FontWeight.Bold)
                     }
 
                     OutlinedButton(
                         onClick = viewModel::runLatencyDiagnostics,
                         enabled = !state.isTesting,
-                        modifier = Modifier.weight(1.3f)
+                        modifier = Modifier.weight(1.4f)
                     ) {
                         if (state.isTesting) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -146,6 +155,21 @@ fun SettingsScreen(
                             Text(" Test Latency")
                         }
                     }
+
+                    IconButton(onClick = viewModel::clearKeys) {
+                        Icon(Icons.Default.DeleteOutline, contentDescription = "Clear keys", tint = Color(0xFFF87171))
+                    }
+                }
+
+                TextButton(
+                    onClick = {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey"))
+                        )
+                    }
+                ) {
+                    Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color(0xFF38BDF8))
+                    Text(" Get free Gemini API Key at Google AI Studio", color = Color(0xFF38BDF8), fontSize = 12.sp)
                 }
 
                 state.savedBanner?.let { banner ->
@@ -212,12 +236,15 @@ fun SettingsScreen(
             }
         }
 
-        // System Overlay Permission Shortcut
+        // System Overlay Permission Shortcut + Status Badge
         OutlinedButton(
             onClick = onOpenOverlayPermission,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Manage Stealth Floating Overlay Permission")
+            Text(
+                text = if (overlayGranted) "Floating Overlay Permission: Granted ✓" else "Grant Stealth Floating Overlay Permission",
+                color = if (overlayGranted) Color(0xFF34D399) else Color(0xFFF59E0B)
+            )
         }
     }
 }

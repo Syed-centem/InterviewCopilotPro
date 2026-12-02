@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun VaultScreen(
+    onPracticeQuestion: (String) -> Unit = {},
     viewModel: VaultViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -142,7 +143,8 @@ fun VaultScreen(
             )
             2 -> PredictedQuestionsTab(
                 state = state,
-                onGenerate = viewModel::predictTop15Questions
+                onGenerate = viewModel::predictTop15Questions,
+                onPracticeQuestion = onPracticeQuestion
             )
         }
     }
@@ -319,8 +321,18 @@ private fun StarBankTab(
 @Composable
 private fun PredictedQuestionsTab(
     state: VaultUiState,
-    onGenerate: () -> Unit
+    onGenerate: () -> Unit,
+    onPracticeQuestion: (String) -> Unit
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    val filtered = remember(state.predictedQuestions, searchQuery) {
+        if (searchQuery.isBlank()) state.predictedQuestions
+        else state.predictedQuestions.filter {
+            it.question.contains(searchQuery, ignoreCase = true) ||
+                it.category.name.contains(searchQuery, ignoreCase = true)
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(
             onClick = onGenerate,
@@ -337,11 +349,27 @@ private fun PredictedQuestionsTab(
             }
         }
 
+        if (state.predictedQuestions.isNotEmpty()) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = { Text("Filter questions or category") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color(0xFFE2E8F0),
+                    focusedBorderColor = Color(0xFF34D399),
+                    unfocusedBorderColor = Color(0xFF27272A)
+                )
+            )
+        }
+
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(state.predictedQuestions, key = { it.id }) { item ->
+            items(filtered, key = { it.id }) { item ->
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = Color(0xFF0A0A0A),
@@ -350,7 +378,16 @@ private fun PredictedQuestionsTab(
                         .border(1.dp, Color(0xFF1F2937), RoundedCornerShape(14.dp))
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(item.category.name, color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(item.category.name, color = Color(0xFF38BDF8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            TextButton(onClick = { onPracticeQuestion(item.question) }) {
+                                Text("Practice →", color = Color(0xFF34D399), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                         Text(item.question, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         item.suggestedAnchors.forEach { anchor ->
                             Text("• $anchor", color = Color(0xFF6EE7B7), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)

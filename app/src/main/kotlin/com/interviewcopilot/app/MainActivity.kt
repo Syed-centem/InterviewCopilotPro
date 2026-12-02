@@ -152,7 +152,18 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             composable(NavTab.Vault.route) {
-                                VaultScreen()
+                                VaultScreen(
+                                    onPracticeQuestion = { question ->
+                                        sessionBus.setPendingPracticeQuestion(question)
+                                        navController.navigate(NavTab.Copilot.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
+                                )
                             }
                             composable(NavTab.History.route) {
                                 HistoryScreen()

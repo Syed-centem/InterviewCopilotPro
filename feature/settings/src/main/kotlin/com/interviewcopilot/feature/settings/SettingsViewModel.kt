@@ -92,6 +92,14 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun clearKeys() {
+        apiKeyVault.clearKeys()
+        geminiInput.value = ""
+        deepgramInput.value = ""
+        diagnostics.value = null
+        savedBanner.value = "API keys cleared from vault."
+    }
+
     fun clearBanner() {
         savedBanner.value = null
     }

@@ -106,6 +106,13 @@ class InterviewCaptureService : LifecycleService() {
                 when (cmd) {
                     CopilotCommand.ForceAnswer -> triggerManualAnswer(AnswerTriggerMode.FORCE_ANSWER)
                     CopilotCommand.FollowUpElaborate -> triggerManualAnswer(AnswerTriggerMode.FOLLOW_UP)
+                    is CopilotCommand.SimulateQuestion -> {
+                        handleFinalUtterance(
+                            text = cmd.question,
+                            speaker = SpeakerRole.INTERVIEWER,
+                            speakerIndex = null
+                        )
+                    }
                     is CopilotCommand.SolveSnapBitmap -> solveSnapBitmap(cmd.bitmap)
                     CopilotCommand.SwapSpeakers -> {
                         val next = !speakerSwapped

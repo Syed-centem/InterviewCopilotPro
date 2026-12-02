@@ -3,22 +3,28 @@ package com.interviewcopilot.feature.teleprompter
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.interviewcopilot.core.ai.GeminiReasoningEngine
 import com.interviewcopilot.core.audio.CopilotCommand
 import com.interviewcopilot.core.audio.SessionBus
 import com.interviewcopilot.core.database.repository.UserPreferencesRepository
 import com.interviewcopilot.core.database.repository.VaultRepository
 import com.interviewcopilot.core.model.AiAnswerState
+import com.interviewcopilot.core.model.AnswerTriggerMode
 import com.interviewcopilot.core.model.AudioEngineMode
 import com.interviewcopilot.core.model.CaptureSessionState
 import com.interviewcopilot.core.model.PersonaProfile
+import com.interviewcopilot.core.model.SpeakerRole
 import com.interviewcopilot.core.model.TranscriptTurn
 import com.interviewcopilot.core.model.UserPreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 data class TeleprompterUiState(
@@ -26,25 +32,41 @@ data class TeleprompterUiState(
     val livePartialTurn: TranscriptTurn? = null,
     val transcriptTurns: List<TranscriptTurn> = emptyList(),
     val aiAnswerState: AiAnswerState = AiAnswerState.Idle,
+    val answerHistory: List<AiAnswerState.Complete> = emptyList(),
+    val selectedHistoryIndex: Int? = null,
     val preferences: UserPreferences = UserPreferences(),
     val activePersona: PersonaProfile? = null,
     val overlayVisible: Boolean = false
-)
+) {
+    val displayedAnswerState: AiAnswerState
+        get() {
+            val idx = selectedHistoryIndex
+            return if (idx != null && idx in answerHistory.indices) {
+                answerHistory[idx]
+            } else {
+                aiAnswerState
+            }
+        }
+}
 
 @HiltViewModel
 class TeleprompterViewModel @Inject constructor(
     private val sessionBus: SessionBus,
     private val prefsRepository: UserPreferencesRepository,
-    private val vaultRepository: VaultRepository
+    private val vaultRepository: VaultRepository,
+    private val reasoningEngine: GeminiReasoningEngine
 ) : ViewModel() {
 
     private val personasFlow = vaultRepository.observeAllPersonas()
+    private var localAiJob: Job? = null
 
     val uiState: StateFlow<TeleprompterUiState> = combine(
         sessionBus.captureState,
         sessionBus.livePartialTurn,
         sessionBus.transcriptTurns,
         sessionBus.aiAnswerState,
+        sessionBus.answerHistory,
+        sessionBus.selectedHistoryIndex,
         prefsRepository.preferences,
         personasFlow,
         sessionBus.overlayVisible
@@ -55,10 +77,13 @@ class TeleprompterViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val turns = values[2] as List<TranscriptTurn>
         val answer = values[3] as AiAnswerState
-        val prefs = values[4] as UserPreferences
         @Suppress("UNCHECKED_CAST")
-        val personas = values[5] as List<PersonaProfile>
-        val overlayVis = values[6] as Boolean
+        val history = values[4] as List<AiAnswerState.Complete>
+        val historyIdx = values[5] as Int?
+        val prefs = values[6] as UserPreferences
+        @Suppress("UNCHECKED_CAST")
+        val personas = values[7] as List<PersonaProfile>
+        val overlayVis = values[8] as Boolean
 
         val activePersona = personas.firstOrNull { it.id == prefs.activePersonaId } ?: personas.firstOrNull()
         TeleprompterUiState(
@@ -66,6 +91,8 @@ class TeleprompterViewModel @Inject constructor(
             livePartialTurn = partial,
             transcriptTurns = turns,
             aiAnswerState = answer,
+            answerHistory = history,
+            selectedHistoryIndex = historyIdx,
             preferences = prefs,
             activePersona = activePersona,
             overlayVisible = overlayVis
@@ -80,6 +107,14 @@ class TeleprompterViewModel @Inject constructor(
         viewModelScope.launch {
             vaultRepository.ensureSeededDefaultPersona()
         }
+        viewModelScope.launch {
+            sessionBus.pendingPracticeQuestion.collect { q ->
+                if (!q.isNullOrBlank()) {
+                    sessionBus.consumePendingPracticeQuestion()
+                    simulateQuestion(q)
+                }
+            }
+        }
     }
 
     fun onForceAnswer() {
@@ -87,7 +122,77 @@ class TeleprompterViewModel @Inject constructor(
     }
 
     fun onFollowUp() {
-        sessionBus.sendCommand(CopilotCommand.FollowUpElaborate)
+        if (uiState.value.captureState.isCapturing) {
+            sessionBus.sendCommand(CopilotCommand.FollowUpElaborate)
+        } else {
+            val current = uiState.value.displayedAnswerState
+            val q = when (current) {
+                is AiAnswerState.Complete -> current.questionText
+                is AiAnswerState.Streaming -> current.questionText
+                else -> return
+            }
+            val prev = (current as? AiAnswerState.Complete)?.body
+            runStandaloneAi(question = q, mode = AnswerTriggerMode.FOLLOW_UP, previousAnswer = prev)
+        }
+    }
+
+    fun simulateQuestion(question: String) {
+        val clean = question.trim()
+        if (clean.isEmpty()) return
+        if (uiState.value.captureState.isCapturing) {
+            sessionBus.sendCommand(CopilotCommand.SimulateQuestion(clean))
+        } else {
+            sessionBus.appendFinalTurn(
+                TranscriptTurn(
+                    id = UUID.randomUUID().toString(),
+                    speaker = SpeakerRole.INTERVIEWER,
+                    text = clean,
+                    isFinal = true
+                )
+            )
+            runStandaloneAi(question = clean, mode = AnswerTriggerMode.FORCE_ANSWER)
+        }
+    }
+
+    private fun runStandaloneAi(
+        question: String,
+        mode: AnswerTriggerMode,
+        previousAnswer: String? = null
+    ) {
+        localAiJob?.cancel()
+        localAiJob = viewModelScope.launch {
+            val prefs = prefsRepository.preferences.first()
+            val persona = vaultRepository.getPersona(prefs.activePersonaId)
+            val stories = persona?.let { vaultRepository.getStarStories(it.id) }.orEmpty()
+            reasoningEngine.streamAnswer(
+                question = question,
+                recentTurns = sessionBus.transcriptTurns.value,
+                persona = persona,
+                starStories = stories,
+                triggerMode = mode,
+                previousAnswer = previousAnswer
+            ).collect { state ->
+                sessionBus.setAiAnswerState(state)
+            }
+        }
+    }
+
+    fun showPreviousAnswer() {
+        val history = uiState.value.answerHistory
+        if (history.isEmpty()) return
+        val currentIdx = uiState.value.selectedHistoryIndex ?: history.lastIndex
+        val prev = (currentIdx - 1).coerceAtLeast(0)
+        sessionBus.selectAnswerHistoryIndex(prev)
+    }
+
+    fun showNextAnswer() {
+        val history = uiState.value.answerHistory
+        val currentIdx = uiState.value.selectedHistoryIndex ?: return
+        if (currentIdx + 1 >= history.size) {
+            sessionBus.selectAnswerHistoryIndex(null)
+        } else {
+            sessionBus.selectAnswerHistoryIndex(currentIdx + 1)
+        }
     }
 
     fun onSwapSpeakers() {
@@ -99,7 +204,24 @@ class TeleprompterViewModel @Inject constructor(
     }
 
     fun onSolveSnapBitmap(bitmap: Bitmap) {
-        sessionBus.sendCommand(CopilotCommand.SolveSnapBitmap(bitmap))
+        if (uiState.value.captureState.isCapturing) {
+            sessionBus.sendCommand(CopilotCommand.SolveSnapBitmap(bitmap))
+        } else {
+            localAiJob?.cancel()
+            localAiJob = viewModelScope.launch {
+                val prefs = prefsRepository.preferences.first()
+                val persona = vaultRepository.getPersona(prefs.activePersonaId)
+                val stories = persona?.let { vaultRepository.getStarStories(it.id) }.orEmpty()
+                reasoningEngine.streamMultimodalSnap(
+                    bitmap = bitmap,
+                    recentTurns = sessionBus.transcriptTurns.value,
+                    persona = persona,
+                    starStories = stories
+                ).collect { state ->
+                    sessionBus.setAiAnswerState(state)
+                }
+            }
+        }
     }
 
     fun onScreenSnap() {

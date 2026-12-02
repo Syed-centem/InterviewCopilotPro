@@ -13,8 +13,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Engine A: Zero-cost on-device speech recognition with partial results
- * and a resilient restart loop that bypasses Android's ~5-second timeout limit.
+ * Engine A: Zero-cost on-device speech recognition with partial results,
+ * anti-5s-timeout restart loop, and a silent-stall watchdog for OEM ROMs (e.g., Realme UI).
  */
 @Singleton
 class OnDeviceSpeechEngine @Inject constructor(
@@ -33,6 +33,17 @@ class OnDeviceSpeechEngine @Inject constructor(
 
     private val restartRunnable = Runnable {
         if (running && !paused) {
+            beginListeningSession()
+        }
+    }
+
+    private val watchdogRunnable = Runnable {
+        if (running && !paused) {
+            if (lastPartialText.isNotBlank()) {
+                onFinalCallback?.invoke(lastPartialText)
+                lastPartialText = ""
+            }
+            recreateRecognizer()
             beginListeningSession()
         }
     }
@@ -64,6 +75,7 @@ class OnDeviceSpeechEngine @Inject constructor(
         mainHandler.post {
             paused = isPaused
             mainHandler.removeCallbacks(restartRunnable)
+            mainHandler.removeCallbacks(watchdogRunnable)
             if (isPaused) {
                 runCatching { speechRecognizer?.stopListening() }
                 onStatusCallback?.invoke("Paused")
@@ -79,6 +91,7 @@ class OnDeviceSpeechEngine @Inject constructor(
             paused = false
             lastPartialText = ""
             mainHandler.removeCallbacks(restartRunnable)
+            mainHandler.removeCallbacks(watchdogRunnable)
             runCatching {
                 speechRecognizer?.cancel()
                 speechRecognizer?.destroy()
@@ -94,6 +107,13 @@ class OnDeviceSpeechEngine @Inject constructor(
         }
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context).apply {
             setRecognitionListener(createListener())
+        }
+    }
+
+    private fun bumpWatchdog() {
+        mainHandler.removeCallbacks(watchdogRunnable)
+        if (running && !paused) {
+            mainHandler.postDelayed(watchdogRunnable, WATCHDOG_TIMEOUT_MS)
         }
     }
 
@@ -115,6 +135,7 @@ class OnDeviceSpeechEngine @Inject constructor(
         runCatching {
             recognizer.startListening(intent)
             onStatusCallback?.invoke("On-Device Listening")
+            bumpWatchdog()
         }.onFailure {
             scheduleRestart(delayMs = 400L, rebuild = true)
         }
@@ -122,6 +143,7 @@ class OnDeviceSpeechEngine @Inject constructor(
 
     private fun scheduleRestart(delayMs: Long, rebuild: Boolean = false) {
         mainHandler.removeCallbacks(restartRunnable)
+        mainHandler.removeCallbacks(watchdogRunnable)
         if (!running || paused) return
         mainHandler.postDelayed({
             if (running && !paused) {
@@ -134,9 +156,12 @@ class OnDeviceSpeechEngine @Inject constructor(
     private fun createListener(): RecognitionListener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
             onStatusCallback?.invoke("On-Device Ready")
+            bumpWatchdog()
         }
 
-        override fun onBeginningOfSpeech() {}
+        override fun onBeginningOfSpeech() {
+            bumpWatchdog()
+        }
 
         override fun onRmsChanged(rmsdB: Float) {
             val normalized = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
@@ -145,7 +170,9 @@ class OnDeviceSpeechEngine @Inject constructor(
 
         override fun onBufferReceived(buffer: ByteArray?) {}
 
-        override fun onEndOfSpeech() {}
+        override fun onEndOfSpeech() {
+            bumpWatchdog()
+        }
 
         override fun onError(error: Int) {
             if (lastPartialText.isNotBlank() &&
@@ -182,9 +209,14 @@ class OnDeviceSpeechEngine @Inject constructor(
             if (partial.isNotEmpty()) {
                 lastPartialText = partial
                 onPartialCallback?.invoke(partial)
+                bumpWatchdog()
             }
         }
 
         override fun onEvent(eventType: Int, params: Bundle?) {}
+    }
+
+    private companion object {
+        const val WATCHDOG_TIMEOUT_MS = 14_000L
     }
 }
