@@ -12,25 +12,38 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.FolderSpecial
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -102,34 +115,80 @@ class MainActivity : ComponentActivity() {
                 val tabs = listOf(NavTab.Copilot, NavTab.Vault, NavTab.History, NavTab.Settings)
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentDest = navBackStackEntry?.destination
+                val captureState by sessionBus.captureState.collectAsStateWithLifecycle()
 
                 Scaffold(
                     containerColor = Color.Black,
                     bottomBar = {
-                        NavigationBar(containerColor = Color(0xFF050505)) {
-                            tabs.forEach { tab ->
-                                val selected = currentDest?.hierarchy?.any { it.route == tab.route } == true
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = {
-                                        navController.navigate(tab.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(24.dp),
+                                color = Color(0xFF070A0F),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(24.dp))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    tabs.forEach { tab ->
+                                        val selected = currentDest?.hierarchy?.any { it.route == tab.route } == true
+                                        Surface(
+                                            onClick = {
+                                                navController.navigate(tab.route) {
+                                                    popUpTo(navController.graph.findStartDestination().id) {
+                                                        saveState = true
+                                                    }
+                                                    launchSingleTop = true
+                                                    restoreState = true
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = if (selected) Color(0xFF064E3B) else Color.Transparent
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Box {
+                                                    Icon(
+                                                        imageVector = tab.icon,
+                                                        contentDescription = tab.label,
+                                                        tint = if (selected) Color(0xFF6EE7B7) else Color(0xFF71717A),
+                                                        modifier = Modifier.size(19.dp)
+                                                    )
+                                                    if (tab == NavTab.Copilot && captureState.isCapturing) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(7.dp)
+                                                                .align(Alignment.TopEnd)
+                                                                .clip(CircleShape)
+                                                                .background(Color(0xFF34D399))
+                                                        )
+                                                    }
+                                                }
+                                                if (selected) {
+                                                    Text(
+                                                        text = tab.label,
+                                                        color = Color(0xFF6EE7B7),
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
                                             }
-                                            launchSingleTop = true
-                                            restoreState = true
                                         }
-                                    },
-                                    icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                    label = { Text(tab.label) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Color(0xFF34D399),
-                                        selectedTextColor = Color(0xFF34D399),
-                                        unselectedIconColor = Color(0xFF71717A),
-                                        unselectedTextColor = Color(0xFF71717A),
-                                        indicatorColor = Color(0xFF064E3B)
-                                    )
-                                )
+                                    }
+                                }
                             }
                         }
                     }
@@ -148,7 +207,16 @@ class MainActivity : ComponentActivity() {
                                     onStartCapture = ::launchCaptureWithPermissions,
                                     onStopCapture = { startService(InterviewCaptureService.stopIntent(this@MainActivity)) },
                                     onToggleOverlay = ::toggleFloatingOverlay,
-                                    onRequestScreenAudioConsent = ::requestMediaProjectionConsent
+                                    onRequestScreenAudioConsent = ::requestMediaProjectionConsent,
+                                    onOpenSettings = {
+                                        navController.navigate(NavTab.Settings.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
                                 )
                             }
                             composable(NavTab.Vault.route) {

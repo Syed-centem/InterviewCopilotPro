@@ -28,6 +28,13 @@ enum class AnswerTriggerMode {
     MULTIMODAL_SNAP
 }
 
+enum class AnswerToneMode(val label: String) {
+    CONCISE_30S("30s Crisp"),
+    BALANCED_60S("60s Balanced"),
+    DEEP_ARCHITECT("Deep Architect"),
+    EXECUTIVE("Executive")
+}
+
 data class TranscriptTurn(
     val id: String,
     val speaker: SpeakerRole,
@@ -142,7 +149,8 @@ data class UserPreferences(
     val teleprompterFontSizeSp: Float = 20f,
     val teleprompterScrollSpeed: Float = 1.0f,
     val overlayOpacity: Float = 0.88f,
-    val swapSpeakers: Boolean = false
+    val swapSpeakers: Boolean = false,
+    val answerToneMode: AnswerToneMode = AnswerToneMode.BALANCED_60S
 )
 
 data class CaptureSessionState(

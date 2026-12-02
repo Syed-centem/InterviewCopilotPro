@@ -1,5 +1,6 @@
 package com.interviewcopilot.core.ai
 
+import com.interviewcopilot.core.model.AnswerToneMode
 import com.interviewcopilot.core.model.AnswerTriggerMode
 import com.interviewcopilot.core.model.PersonaProfile
 import com.interviewcopilot.core.model.StarStory
@@ -62,8 +63,22 @@ object GeminiPromptBuilder {
         question: String,
         recentTurns: List<TranscriptTurn>,
         triggerMode: AnswerTriggerMode,
-        previousAnswer: String? = null
+        toneMode: AnswerToneMode = AnswerToneMode.BALANCED_60S,
+        previousAnswer: String? = null,
+        customDirective: String? = null
     ): String = buildString {
+        val toneDirective = when (toneMode) {
+            AnswerToneMode.CONCISE_30S -> "STYLE: Ultra-crisp 30-second spoken answer (~75 words). High signal, zero fluff."
+            AnswerToneMode.BALANCED_60S -> "STYLE: Natural 60-second spoken answer (~140 words) with clear metrics."
+            AnswerToneMode.DEEP_ARCHITECT -> "STYLE: Staff/Principal depth (~220 words). Include system trade-offs, bottlenecks, and edge cases."
+            AnswerToneMode.EXECUTIVE -> "STYLE: Executive/PM framing (~130 words) emphasizing business impact, cross-team alignment, and ROI."
+        }
+        appendLine(toneDirective)
+        if (!customDirective.isNullOrBlank()) {
+            appendLine("EXTRA DIRECTIVE: $customDirective")
+        }
+        appendLine()
+
         if (recentTurns.isNotEmpty()) {
             appendLine("Recent conversation context:")
             recentTurns.takeLast(8).forEach { turn ->

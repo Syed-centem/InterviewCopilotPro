@@ -106,6 +106,10 @@ class InterviewCaptureService : LifecycleService() {
                 when (cmd) {
                     CopilotCommand.ForceAnswer -> triggerManualAnswer(AnswerTriggerMode.FORCE_ANSWER)
                     CopilotCommand.FollowUpElaborate -> triggerManualAnswer(AnswerTriggerMode.FOLLOW_UP)
+                    is CopilotCommand.RefineAnswer -> triggerManualAnswer(
+                        mode = AnswerTriggerMode.FOLLOW_UP,
+                        customDirective = cmd.directive
+                    )
                     is CopilotCommand.SimulateQuestion -> {
                         handleFinalUtterance(
                             text = cmd.question,
@@ -353,7 +357,10 @@ class InterviewCaptureService : LifecycleService() {
         }
     }
 
-    private fun triggerManualAnswer(mode: AnswerTriggerMode) {
+    private fun triggerManualAnswer(
+        mode: AnswerTriggerMode,
+        customDirective: String? = null
+    ) {
         val partial = sessionBus.livePartialTurn.value?.text.orEmpty()
         val lastInterviewer = sessionBus.transcriptTurns.value
             .lastOrNull { it.speaker != SpeakerRole.CANDIDATE }?.text
@@ -371,13 +378,19 @@ class InterviewCaptureService : LifecycleService() {
             is AiAnswerState.Streaming -> curr.body
             else -> null
         }
-        launchAiStream(question = question, mode = mode, previousAnswer = prevBody)
+        launchAiStream(
+            question = question,
+            mode = mode,
+            previousAnswer = prevBody,
+            customDirective = customDirective
+        )
     }
 
     private fun launchAiStream(
         question: String,
         mode: AnswerTriggerMode,
-        previousAnswer: String? = null
+        previousAnswer: String? = null,
+        customDirective: String? = null
     ) {
         aiJob?.cancel()
         aiJob = lifecycleScope.launch {
@@ -392,7 +405,9 @@ class InterviewCaptureService : LifecycleService() {
                 persona = persona,
                 starStories = stories,
                 triggerMode = mode,
-                previousAnswer = previousAnswer
+                toneMode = prefs.answerToneMode,
+                previousAnswer = previousAnswer,
+                customDirective = customDirective
             ).collect { state ->
                 sessionBus.setAiAnswerState(state)
                 if (state is AiAnswerState.Complete) {

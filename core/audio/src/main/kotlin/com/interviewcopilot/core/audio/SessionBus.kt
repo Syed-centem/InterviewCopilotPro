@@ -18,6 +18,7 @@ import javax.inject.Singleton
 sealed interface CopilotCommand {
     data object ForceAnswer : CopilotCommand
     data object FollowUpElaborate : CopilotCommand
+    data class RefineAnswer(val directive: String) : CopilotCommand
     data class SimulateQuestion(val question: String) : CopilotCommand
     data class SolveSnapBitmap(val bitmap: Bitmap) : CopilotCommand
     data object SwapSpeakers : CopilotCommand

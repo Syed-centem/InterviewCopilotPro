@@ -1,6 +1,9 @@
 package com.interviewcopilot.feature.history
 
 import android.content.Intent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +38,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -206,14 +212,22 @@ private fun SessionDetailView(
                             .fillMaxWidth()
                             .border(1.dp, Color(0xFF065F46), RoundedCornerShape(14.dp))
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "Interview Score: ${card.overallScore}/100",
-                                color = Color(0xFF6EE7B7),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(card.coachingAdvice, color = Color.White, fontSize = 13.sp, lineHeight = 18.sp)
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                ScoreRingGauge(score = card.overallScore)
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "Interview Score",
+                                        color = Color(0xFF6EE7B7),
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(card.coachingAdvice, color = Color.White, fontSize = 12.sp, lineHeight = 17.sp)
+                                }
+                            }
 
                             if (card.fillerWords.isNotEmpty()) {
                                 Spacer(Modifier.height(4.dp))
@@ -275,5 +289,43 @@ private fun SessionDetailView(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ScoreRingGauge(score: Int) {
+    val sweep by animateFloatAsState(
+        targetValue = (score.coerceIn(0, 100) / 100f) * 360f,
+        animationSpec = tween(750),
+        label = "scoreSweep"
+    )
+    val ringColor = when {
+        score >= 80 -> Color(0xFF34D399)
+        score >= 60 -> Color(0xFF38BDF8)
+        else -> Color(0xFFF59E0B)
+    }
+    Box(modifier = Modifier.size(68.dp), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawArc(
+                color = Color(0xFF1E293B),
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = ringColor,
+                startAngle = -90f,
+                sweepAngle = sweep,
+                useCenter = false,
+                style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+        Text(
+            text = "$score",
+            color = Color.White,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
     }
 }

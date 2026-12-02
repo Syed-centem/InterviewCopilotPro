@@ -9,15 +9,19 @@ import com.interviewcopilot.core.audio.SessionBus
 import com.interviewcopilot.core.database.repository.UserPreferencesRepository
 import com.interviewcopilot.core.database.repository.VaultRepository
 import com.interviewcopilot.core.model.AiAnswerState
+import com.interviewcopilot.core.model.AnswerToneMode
 import com.interviewcopilot.core.model.AnswerTriggerMode
 import com.interviewcopilot.core.model.AudioEngineMode
 import com.interviewcopilot.core.model.CaptureSessionState
 import com.interviewcopilot.core.model.PersonaProfile
 import com.interviewcopilot.core.model.SpeakerRole
+import com.interviewcopilot.core.model.StarStory
 import com.interviewcopilot.core.model.TranscriptTurn
 import com.interviewcopilot.core.model.UserPreferences
+import com.interviewcopilot.core.security.ApiKeyVault
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -36,7 +40,9 @@ data class TeleprompterUiState(
     val selectedHistoryIndex: Int? = null,
     val preferences: UserPreferences = UserPreferences(),
     val activePersona: PersonaProfile? = null,
-    val overlayVisible: Boolean = false
+    val overlayVisible: Boolean = false,
+    val hasGeminiKey: Boolean = false,
+    val bookmarkedToast: String? = null
 ) {
     val displayedAnswerState: AiAnswerState
         get() {
@@ -54,10 +60,12 @@ class TeleprompterViewModel @Inject constructor(
     private val sessionBus: SessionBus,
     private val prefsRepository: UserPreferencesRepository,
     private val vaultRepository: VaultRepository,
-    private val reasoningEngine: GeminiReasoningEngine
+    private val reasoningEngine: GeminiReasoningEngine,
+    private val apiKeyVault: ApiKeyVault
 ) : ViewModel() {
 
     private val personasFlow = vaultRepository.observeAllPersonas()
+    private val bookmarkedToast = MutableStateFlow<String?>(null)
     private var localAiJob: Job? = null
 
     val uiState: StateFlow<TeleprompterUiState> = combine(
@@ -69,7 +77,9 @@ class TeleprompterViewModel @Inject constructor(
         sessionBus.selectedHistoryIndex,
         prefsRepository.preferences,
         personasFlow,
-        sessionBus.overlayVisible
+        sessionBus.overlayVisible,
+        apiKeyVault.hasGeminiKey,
+        bookmarkedToast
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val capture = values[0] as CaptureSessionState
@@ -84,6 +94,8 @@ class TeleprompterViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val personas = values[7] as List<PersonaProfile>
         val overlayVis = values[8] as Boolean
+        val hasKey = values[9] as Boolean
+        val toast = values[10] as String?
 
         val activePersona = personas.firstOrNull { it.id == prefs.activePersonaId } ?: personas.firstOrNull()
         TeleprompterUiState(
@@ -95,7 +107,9 @@ class TeleprompterViewModel @Inject constructor(
             selectedHistoryIndex = historyIdx,
             preferences = prefs,
             activePersona = activePersona,
-            overlayVisible = overlayVis
+            overlayVisible = overlayVis,
+            hasGeminiKey = hasKey,
+            bookmarkedToast = toast
         )
     }.stateIn(
         scope = viewModelScope,
@@ -122,8 +136,12 @@ class TeleprompterViewModel @Inject constructor(
     }
 
     fun onFollowUp() {
+        refineWithDirective("Elaborate with deeper technical/architectural specifics and concrete edge cases.")
+    }
+
+    fun refineWithDirective(directive: String) {
         if (uiState.value.captureState.isCapturing) {
-            sessionBus.sendCommand(CopilotCommand.FollowUpElaborate)
+            sessionBus.sendCommand(CopilotCommand.RefineAnswer(directive))
         } else {
             val current = uiState.value.displayedAnswerState
             val q = when (current) {
@@ -132,8 +150,43 @@ class TeleprompterViewModel @Inject constructor(
                 else -> return
             }
             val prev = (current as? AiAnswerState.Complete)?.body
-            runStandaloneAi(question = q, mode = AnswerTriggerMode.FOLLOW_UP, previousAnswer = prev)
+            runStandaloneAi(
+                question = q,
+                mode = AnswerTriggerMode.FOLLOW_UP,
+                previousAnswer = prev,
+                customDirective = directive
+            )
         }
+    }
+
+    fun setAnswerToneMode(tone: AnswerToneMode) {
+        viewModelScope.launch {
+            prefsRepository.setAnswerToneMode(tone)
+        }
+    }
+
+    fun bookmarkCurrentAnswerToVault() {
+        val current = uiState.value.displayedAnswerState as? AiAnswerState.Complete ?: return
+        val personaId = uiState.value.activePersona?.id ?: return
+        viewModelScope.launch {
+            vaultRepository.saveStarStory(
+                StarStory(
+                    personaId = personaId,
+                    title = current.questionText.take(64),
+                    tags = current.category.name.lowercase() + ", saved",
+                    situation = current.anchors.getOrElse(0) { current.questionText },
+                    task = current.anchors.getOrElse(1) { "Key talking point" },
+                    action = current.body.take(400),
+                    result = current.anchors.getOrElse(2) { "Saved from Copilot" },
+                    metrics = "TTFB ${current.latencyMs}ms"
+                )
+            )
+            bookmarkedToast.value = "Saved to Vault STAR Bank ✓"
+        }
+    }
+
+    fun clearBookmarkToast() {
+        bookmarkedToast.value = null
     }
 
     fun simulateQuestion(question: String) {
@@ -157,7 +210,8 @@ class TeleprompterViewModel @Inject constructor(
     private fun runStandaloneAi(
         question: String,
         mode: AnswerTriggerMode,
-        previousAnswer: String? = null
+        previousAnswer: String? = null,
+        customDirective: String? = null
     ) {
         localAiJob?.cancel()
         localAiJob = viewModelScope.launch {
@@ -170,7 +224,9 @@ class TeleprompterViewModel @Inject constructor(
                 persona = persona,
                 starStories = stories,
                 triggerMode = mode,
-                previousAnswer = previousAnswer
+                toneMode = prefs.answerToneMode,
+                previousAnswer = previousAnswer,
+                customDirective = customDirective
             ).collect { state ->
                 sessionBus.setAiAnswerState(state)
             }

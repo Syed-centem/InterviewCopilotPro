@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.interviewcopilot.core.model.AnswerToneMode
 import com.interviewcopilot.core.model.AudioEngineMode
 import com.interviewcopilot.core.model.UserPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -29,6 +30,9 @@ class UserPreferencesRepository @Inject constructor(
         val engineName = prefs[KEY_ENGINE] ?: AudioEngineMode.ON_DEVICE.name
         val engine = runCatching { AudioEngineMode.valueOf(engineName) }
             .getOrDefault(AudioEngineMode.ON_DEVICE)
+        val toneName = prefs[KEY_TONE_MODE] ?: AnswerToneMode.BALANCED_60S.name
+        val tone = runCatching { AnswerToneMode.valueOf(toneName) }
+            .getOrDefault(AnswerToneMode.BALANCED_60S)
         UserPreferences(
             activePersonaId = prefs[KEY_ACTIVE_PERSONA_ID] ?: 1L,
             audioEngineMode = engine,
@@ -36,7 +40,8 @@ class UserPreferencesRepository @Inject constructor(
             teleprompterFontSizeSp = prefs[KEY_FONT_SIZE] ?: 20f,
             teleprompterScrollSpeed = prefs[KEY_SCROLL_SPEED] ?: 1.0f,
             overlayOpacity = prefs[KEY_OVERLAY_OPACITY] ?: 0.88f,
-            swapSpeakers = prefs[KEY_SWAP_SPEAKERS] ?: false
+            swapSpeakers = prefs[KEY_SWAP_SPEAKERS] ?: false,
+            answerToneMode = tone
         )
     }
 
@@ -68,6 +73,10 @@ class UserPreferencesRepository @Inject constructor(
         context.userPrefsDataStore.edit { it[KEY_SWAP_SPEAKERS] = swapped }
     }
 
+    suspend fun setAnswerToneMode(tone: AnswerToneMode) {
+        context.userPrefsDataStore.edit { it[KEY_TONE_MODE] = tone.name }
+    }
+
     private companion object {
         val KEY_ACTIVE_PERSONA_ID = longPreferencesKey("active_persona_id")
         val KEY_ENGINE = stringPreferencesKey("audio_engine_mode")
@@ -76,5 +85,6 @@ class UserPreferencesRepository @Inject constructor(
         val KEY_SCROLL_SPEED = floatPreferencesKey("teleprompter_scroll_speed")
         val KEY_OVERLAY_OPACITY = floatPreferencesKey("overlay_opacity")
         val KEY_SWAP_SPEAKERS = booleanPreferencesKey("swap_speakers")
+        val KEY_TONE_MODE = stringPreferencesKey("answer_tone_mode")
     }
 }

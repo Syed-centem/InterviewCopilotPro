@@ -31,6 +31,7 @@ android {
 dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:common"))
+    implementation(project(":core:security"))
     implementation(project(":core:database"))
     implementation(project(":core:audio"))
     implementation(project(":core:ai"))

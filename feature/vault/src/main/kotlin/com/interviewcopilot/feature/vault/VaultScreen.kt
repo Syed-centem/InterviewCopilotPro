@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.interviewcopilot.core.model.StarStory
 
 @Composable
 fun VaultScreen(
@@ -62,6 +64,7 @@ fun VaultScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var showNewPersonaDialog by remember { mutableStateOf(false) }
     var showNewStarDialog by remember { mutableStateOf(false) }
+    var editingStory by remember { mutableStateOf<StarStory?>(null) }
 
     Column(
         modifier = Modifier
@@ -139,6 +142,7 @@ fun VaultScreen(
             1 -> StarBankTab(
                 state = state,
                 onAddClick = { showNewStarDialog = true },
+                onEdit = { editingStory = it },
                 onDelete = viewModel::deleteStarStory
             )
             2 -> PredictedQuestionsTab(
@@ -159,13 +163,18 @@ fun VaultScreen(
         )
     }
 
-    if (showNewStarDialog) {
+    if (showNewStarDialog || editingStory != null) {
         NewStarStoryDialog(
-            onAdd = { title, tags, s, t, a, r, metrics ->
-                viewModel.addStarStory(title, tags, s, t, a, r, metrics)
+            initialStory = editingStory,
+            onSave = { id, title, tags, s, t, a, r, metrics ->
+                viewModel.saveStarStory(id, title, tags, s, t, a, r, metrics)
                 showNewStarDialog = false
+                editingStory = null
             },
-            onDismiss = { showNewStarDialog = false }
+            onDismiss = {
+                showNewStarDialog = false
+                editingStory = null
+            }
         )
     }
 }
@@ -253,6 +262,26 @@ private fun ProfileEditorTab(
             )
         }
         item {
+            val totalChars = resume.length + jd.length + notes.length
+            val cacheEligible = totalChars >= 4500
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (cacheEligible) Color(0xFF031A13) else Color(0xFF0B1120),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = if (cacheEligible) {
+                        "Context Payload: $totalChars chars • Gemini Context Cache Eligible ✓"
+                    } else {
+                        "Context Payload: $totalChars chars • Direct SystemInstruction Mode"
+                    },
+                    color = if (cacheEligible) Color(0xFF6EE7B7) else Color(0xFF94A3B8),
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                )
+            }
+        }
+        item {
             Button(
                 onClick = { onSave(name, role, resume, jd, notes) },
                 modifier = Modifier.fillMaxWidth(),
@@ -269,6 +298,7 @@ private fun ProfileEditorTab(
 private fun StarBankTab(
     state: VaultUiState,
     onAddClick: () -> Unit,
+    onEdit: (StarStory) -> Unit,
     onDelete: (Long) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -300,6 +330,9 @@ private fun StarBankTab(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(story.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { onEdit(story) }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color(0xFF38BDF8))
+                            }
                             IconButton(onClick = { onDelete(story.id) }, modifier = Modifier.size(28.dp)) {
                                 Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color(0xFFF87171))
                             }
@@ -429,21 +462,22 @@ private fun NewPersonaDialog(
 
 @Composable
 private fun NewStarStoryDialog(
-    onAdd: (String, String, String, String, String, String, String) -> Unit,
+    initialStory: StarStory? = null,
+    onSave: (Long, String, String, String, String, String, String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var title by remember { mutableStateOf("") }
-    var tags by remember { mutableStateOf("") }
-    var s by remember { mutableStateOf("") }
-    var t by remember { mutableStateOf("") }
-    var a by remember { mutableStateOf("") }
-    var r by remember { mutableStateOf("") }
-    var metrics by remember { mutableStateOf("") }
+    var title by remember(initialStory?.id) { mutableStateOf(initialStory?.title.orEmpty()) }
+    var tags by remember(initialStory?.id) { mutableStateOf(initialStory?.tags.orEmpty()) }
+    var s by remember(initialStory?.id) { mutableStateOf(initialStory?.situation.orEmpty()) }
+    var t by remember(initialStory?.id) { mutableStateOf(initialStory?.task.orEmpty()) }
+    var a by remember(initialStory?.id) { mutableStateOf(initialStory?.action.orEmpty()) }
+    var r by remember(initialStory?.id) { mutableStateOf(initialStory?.result.orEmpty()) }
+    var metrics by remember(initialStory?.id) { mutableStateOf(initialStory?.metrics.orEmpty()) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF0F172A),
-        title = { Text("Add STAR Story", color = Color.White) },
+        title = { Text(if (initialStory == null) "Add STAR Story" else "Edit STAR Story", color = Color.White) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Story Title") })
@@ -456,7 +490,7 @@ private fun NewStarStoryDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onAdd(title, tags, s, t, a, r, metrics) }) { Text("Save Story") }
+            Button(onClick = { onSave(initialStory?.id ?: 0L, title, tags, s, t, a, r, metrics) }) { Text("Save Story") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }

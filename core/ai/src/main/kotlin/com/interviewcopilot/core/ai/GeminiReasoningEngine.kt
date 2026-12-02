@@ -7,6 +7,7 @@ import com.google.ai.client.generativeai.type.generationConfig
 import com.interviewcopilot.core.common.BitmapCompressor
 import com.interviewcopilot.core.common.IoDispatcher
 import com.interviewcopilot.core.model.AiAnswerState
+import com.interviewcopilot.core.model.AnswerToneMode
 import com.interviewcopilot.core.model.AnswerTriggerMode
 import com.interviewcopilot.core.model.PersonaProfile
 import com.interviewcopilot.core.model.QuestionCategory
@@ -35,7 +36,9 @@ class GeminiReasoningEngine @Inject constructor(
         persona: PersonaProfile?,
         starStories: List<StarStory>,
         triggerMode: AnswerTriggerMode,
-        previousAnswer: String? = null
+        toneMode: AnswerToneMode = AnswerToneMode.BALANCED_60S,
+        previousAnswer: String? = null,
+        customDirective: String? = null
     ): Flow<AiAnswerState> = flow {
         val apiKey = apiKeyVault.getGeminiApiKey()
         if (apiKey.isNullOrBlank()) {
@@ -63,7 +66,9 @@ class GeminiReasoningEngine @Inject constructor(
             question = question,
             recentTurns = recentTurns,
             triggerMode = triggerMode,
-            previousAnswer = previousAnswer
+            toneMode = toneMode,
+            previousAnswer = previousAnswer,
+            customDirective = customDirective
         )
 
         val cachedName = cacheManager.getOrCreateContextCache(

@@ -132,7 +132,8 @@ class VaultViewModel @Inject constructor(
         }
     }
 
-    fun addStarStory(
+    fun saveStarStory(
+        id: Long = 0L,
         title: String,
         tags: String,
         situation: String,
@@ -146,6 +147,7 @@ class VaultViewModel @Inject constructor(
         viewModelScope.launch {
             vaultRepository.saveStarStory(
                 StarStory(
+                    id = id,
                     personaId = personaId,
                     title = title.trim(),
                     tags = tags.trim(),
@@ -156,7 +158,7 @@ class VaultViewModel @Inject constructor(
                     metrics = metrics.trim()
                 )
             )
-            statusMessage.value = "Added STAR story"
+            statusMessage.value = if (id == 0L) "Added STAR story" else "Updated STAR story"
         }
     }
 

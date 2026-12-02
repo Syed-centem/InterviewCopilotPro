@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
@@ -177,6 +178,7 @@ class OverlayService : Service() {
         var expanded by remember { mutableStateOf(true) }
         var cardWidthDp by remember { mutableFloatStateOf(initialWidthDp) }
         var cardHeightDp by remember { mutableFloatStateOf(initialHeightDp) }
+        var overlayFontSp by remember { mutableFloatStateOf(14f) }
 
         if (panicHidden) {
             // Minimal edge stealth restore dot
@@ -293,6 +295,9 @@ class OverlayService : Service() {
                         IconButton(onClick = { sessionBus.sendCommand(CopilotCommand.ForceAnswer) }, modifier = Modifier.size(26.dp)) {
                             Icon(Icons.Default.Bolt, contentDescription = "Force", tint = Color(0xFF34D399), modifier = Modifier.size(16.dp))
                         }
+                        IconButton(onClick = { sessionBus.sendCommand(CopilotCommand.FollowUpElaborate) }, modifier = Modifier.size(26.dp)) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = "Follow-Up", tint = Color(0xFF38BDF8), modifier = Modifier.size(15.dp))
+                        }
                         IconButton(onClick = onOpenCameraSnap, modifier = Modifier.size(26.dp)) {
                             Icon(Icons.Default.CameraAlt, contentDescription = "Snap", tint = Color(0xFFF59E0B), modifier = Modifier.size(16.dp))
                         }
@@ -329,15 +334,15 @@ class OverlayService : Service() {
                     when (val state = aiState) {
                         is AiAnswerState.Streaming -> {
                             state.anchors.forEach { a ->
-                                Text("• $a", color = Color(0xFF6EE7B7), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text("• $a", color = Color(0xFF6EE7B7), fontSize = (overlayFontSp - 1f).coerceAtLeast(11f).sp, fontWeight = FontWeight.Bold)
                             }
-                            Text(state.body, color = Color.White, fontSize = 14.sp, lineHeight = 19.sp)
+                            Text(state.body, color = Color.White, fontSize = overlayFontSp.sp, lineHeight = (overlayFontSp * 1.35f).sp)
                         }
                         is AiAnswerState.Complete -> {
                             state.anchors.forEach { a ->
-                                Text("• $a", color = Color(0xFF6EE7B7), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text("• $a", color = Color(0xFF6EE7B7), fontSize = (overlayFontSp - 1f).coerceAtLeast(11f).sp, fontWeight = FontWeight.Bold)
                             }
-                            Text(state.body, color = Color.White, fontSize = 14.sp, lineHeight = 19.sp)
+                            Text(state.body, color = Color.White, fontSize = overlayFontSp.sp, lineHeight = (overlayFontSp * 1.35f).sp)
                         }
                         is AiAnswerState.Error -> {
                             Text(state.message, color = Color(0xFFF87171), fontSize = 12.sp)
@@ -377,6 +382,12 @@ class OverlayService : Service() {
                             activeTrackColor = Color(0xFF38BDF8)
                         )
                     )
+                    IconButton(onClick = { overlayFontSp = (overlayFontSp - 1f).coerceAtLeast(11f) }, modifier = Modifier.size(22.dp)) {
+                        Text("A-", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    IconButton(onClick = { overlayFontSp = (overlayFontSp + 1f).coerceAtMost(22f) }, modifier = Modifier.size(22.dp)) {
+                        Text("A+", color = Color(0xFF34D399), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
                     Spacer(Modifier.width(4.dp))
                     Box(
                         modifier = Modifier

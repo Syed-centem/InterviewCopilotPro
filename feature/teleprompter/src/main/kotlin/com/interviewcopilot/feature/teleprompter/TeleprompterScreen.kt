@@ -2,9 +2,18 @@ package com.interviewcopilot.feature.teleprompter
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -33,8 +42,11 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
@@ -48,6 +60,8 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -66,6 +80,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -83,6 +101,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.interviewcopilot.core.model.AiAnswerState
+import com.interviewcopilot.core.model.AnswerToneMode
 import com.interviewcopilot.core.model.AudioEngineMode
 import com.interviewcopilot.core.model.QuestionCategory
 import com.interviewcopilot.core.model.SpeakerRole
@@ -94,6 +113,7 @@ fun TeleprompterScreen(
     onStopCapture: () -> Unit,
     onToggleOverlay: () -> Unit,
     onRequestScreenAudioConsent: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     viewModel: TeleprompterViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -101,6 +121,7 @@ fun TeleprompterScreen(
     var showCameraSnap by remember { mutableStateOf(false) }
     var showSliders by remember { mutableStateOf(false) }
     var showSimulateDialog by remember { mutableStateOf(false) }
+    var focusMode by remember { mutableStateOf(false) }
     var elapsedSec by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(state.captureState.isCapturing, state.captureState.isPaused) {
@@ -114,6 +135,13 @@ fun TeleprompterScreen(
         }
     }
 
+    LaunchedEffect(state.bookmarkedToast) {
+        if (state.bookmarkedToast != null) {
+            delay(2000L)
+            viewModel.clearBookmarkToast()
+        }
+    }
+
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -124,14 +152,16 @@ fun TeleprompterScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         TopControlBar(
             state = state,
             elapsedSec = elapsedSec,
             showSliders = showSliders,
+            focusMode = focusMode,
             onToggleSliders = { showSliders = !showSliders },
+            onToggleFocusMode = { focusMode = !focusMode },
             onToggleCapture = {
                 if (state.captureState.isCapturing) onStopCapture() else onStartCapture()
             },
@@ -145,46 +175,69 @@ fun TeleprompterScreen(
             TeleprompterTuningBar(
                 fontSizeSp = state.preferences.teleprompterFontSizeSp,
                 scrollSpeed = state.preferences.teleprompterScrollSpeed,
+                selectedTone = state.preferences.answerToneMode,
                 onFontSizeChange = viewModel::updateFontSize,
-                onScrollSpeedChange = viewModel::updateScrollSpeed
+                onScrollSpeedChange = viewModel::updateScrollSpeed,
+                onToneSelected = viewModel::setAnswerToneMode
             )
         }
 
-        // TOP ZONE (~22%): Live Rolling Transcript + Quick Action Pills
-        TopTranscriptZone(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(0.23f),
-            state = state,
-            onForceAnswer = viewModel::onForceAnswer,
-            onFollowUp = viewModel::onFollowUp,
-            onSimulateClick = { showSimulateDialog = true },
-            onSwapSpeakers = viewModel::onSwapSpeakers,
-            onOpenSnap = {
-                val granted = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.CAMERA
-                ) == PackageManager.PERMISSION_GRANTED
-                if (granted) showCameraSnap = true
-                else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-            }
-        )
+        AnimatedVisibility(visible = !focusMode) {
+            TopTranscriptZone(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(164.dp),
+                state = state,
+                onForceAnswer = viewModel::onForceAnswer,
+                onFollowUp = viewModel::onFollowUp,
+                onSimulateClick = { showSimulateDialog = true },
+                onSwapSpeakers = viewModel::onSwapSpeakers,
+                onOpenSnap = {
+                    val granted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.CAMERA
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (granted) showCameraSnap = true
+                    else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                }
+            )
+        }
 
-        // HERO ZONE (~77%): Pinned Anchor Bullet Summary + Rich Auto-Scrolling Script
+        state.bookmarkedToast?.let { msg ->
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0xFF064E3B),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = msg,
+                    color = Color(0xFF6EE7B7),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        }
+
         HeroTeleprompterZone(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(0.77f),
+                .weight(1f),
             aiState = state.displayedAnswerState,
+            hasGeminiKey = state.hasGeminiKey,
+            overlayGranted = Settings.canDrawOverlays(context),
+            personaName = state.activePersona?.name ?: "Default Persona",
+            selectedTone = state.preferences.answerToneMode,
             historyCount = state.answerHistory.size,
             historyIndex = state.selectedHistoryIndex,
             onPrevAnswer = viewModel::showPreviousAnswer,
             onNextAnswer = viewModel::showNextAnswer,
-            onSimulateSample = {
-                viewModel.simulateQuestion(
-                    "Tell me about a time you diagnosed and solved a difficult production latency bottleneck."
-                )
-            },
+            onRefineDirective = viewModel::refineWithDirective,
+            onBookmarkStar = viewModel::bookmarkCurrentAnswerToVault,
+            onToneSelected = viewModel::setAnswerToneMode,
+            onSimulateQuestion = viewModel::simulateQuestion,
+            onOpenSettings = onOpenSettings,
+            onOpenOverlaySettings = onToggleOverlay,
             fontSizeSp = state.preferences.teleprompterFontSizeSp,
             scrollSpeed = state.preferences.teleprompterScrollSpeed
         )
@@ -215,7 +268,9 @@ private fun TopControlBar(
     state: TeleprompterUiState,
     elapsedSec: Int,
     showSliders: Boolean,
+    focusMode: Boolean,
     onToggleSliders: () -> Unit,
+    onToggleFocusMode: () -> Unit,
     onToggleCapture: () -> Unit,
     onTogglePause: () -> Unit,
     onToggleEngine: () -> Unit,
@@ -224,11 +279,15 @@ private fun TopControlBar(
 ) {
     val isCapturing = state.captureState.isCapturing
     val engineLabel = if (state.captureState.engineMode == AudioEngineMode.DEEPGRAM_NOVA3) {
-        "Nova-3 WS"
+        "Nova-3"
     } else {
         "On-Device"
     }
     val timerText = "%02d:%02d".format(elapsedSec / 60, elapsedSec % 60)
+    val pillColor by animateColorAsState(
+        targetValue = if (isCapturing) Color(0xFFEF4444) else Color(0xFF34D399),
+        label = "captureBtn"
+    )
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -237,15 +296,15 @@ private fun TopControlBar(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Surface(
                 onClick = onToggleCapture,
                 shape = CircleShape,
-                color = if (isCapturing) Color(0xFFEF4444) else Color(0xFF10B981)
+                color = pillColor
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -253,7 +312,7 @@ private fun TopControlBar(
                         imageVector = if (isCapturing) Icons.Default.Stop else Icons.Default.Mic,
                         contentDescription = null,
                         tint = Color.Black,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                     Text(
                         text = if (isCapturing) "STOP $timerText" else "LISTEN",
@@ -268,7 +327,7 @@ private fun TopControlBar(
                 IconButton(
                     onClick = onTogglePause,
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(30.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF111827))
                 ) {
@@ -276,7 +335,7 @@ private fun TopControlBar(
                         imageVector = if (state.captureState.isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
                         contentDescription = "Pause or Resume",
                         tint = Color.White,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
@@ -284,15 +343,15 @@ private fun TopControlBar(
             Surface(
                 onClick = onToggleEngine,
                 shape = RoundedCornerShape(10.dp),
-                color = Color(0xFF0F172A),
+                color = Color(0xFF0B1120),
                 modifier = Modifier.border(1.dp, Color(0xFF1E293B), RoundedCornerShape(10.dp))
             ) {
                 Text(
                     text = engineLabel,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                     color = Color(0xFF38BDF8),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -312,15 +371,30 @@ private fun TopControlBar(
                         text = "+Meet",
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
                         color = Color(0xFFA1A1AA),
-                        fontSize = 11.sp
+                        fontSize = 10.sp
                     )
                 }
             }
 
             IconButton(
+                onClick = onToggleFocusMode,
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(if (focusMode) Color(0xFF065F46) else Color(0xFF111827))
+            ) {
+                Icon(
+                    imageVector = if (focusMode) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                    contentDescription = "Focus Mode",
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            IconButton(
                 onClick = onToggleOverlay,
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .background(if (state.overlayVisible) Color(0xFF0284C7) else Color(0xFF111827))
             ) {
@@ -328,14 +402,14 @@ private fun TopControlBar(
                     imageVector = Icons.Default.Layers,
                     contentDescription = "Floating Overlay",
                     tint = Color.White,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
 
             IconButton(
                 onClick = onToggleSliders,
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .background(if (showSliders) Color(0xFF1E293B) else Color(0xFF111827))
             ) {
@@ -343,7 +417,7 @@ private fun TopControlBar(
                     imageVector = Icons.Default.Tune,
                     contentDescription = "Teleprompter Settings",
                     tint = Color.White,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }
@@ -354,22 +428,36 @@ private fun TopControlBar(
 private fun TeleprompterTuningBar(
     fontSizeSp: Float,
     scrollSpeed: Float,
+    selectedTone: AnswerToneMode,
     onFontSizeChange: (Float) -> Unit,
-    onScrollSpeedChange: (Float) -> Unit
+    onScrollSpeedChange: (Float) -> Unit,
+    onToneSelected: (AnswerToneMode) -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF0B0B0B),
+        color = Color(0xFF090D16),
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, Color(0xFF1F2937), RoundedCornerShape(14.dp))
+            .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(14.dp))
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Font: ${fontSizeSp.toInt()}sp", color = Color(0xFFE2E8F0), fontSize = 12.sp)
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(AnswerToneMode.entries) { mode ->
+                    FilterChip(
+                        selected = mode == selectedTone,
+                        onClick = { onToneSelected(mode) },
+                        label = { Text(mode.label, fontSize = 11.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF065F46),
+                            selectedLabelColor = Color(0xFF6EE7B7),
+                            containerColor = Color(0xFF111827),
+                            labelColor = Color(0xFF94A3B8)
+                        )
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text("Font: ${fontSizeSp.toInt()}sp", color = Color(0xFFE2E8F0), fontSize = 11.sp)
                 Slider(
                     value = fontSizeSp,
                     onValueChange = onFontSizeChange,
@@ -378,14 +466,11 @@ private fun TeleprompterTuningBar(
                     colors = SliderDefaults.colors(thumbColor = Color(0xFF34D399), activeTrackColor = Color(0xFF34D399))
                 )
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = if (scrollSpeed <= 0.05f) "Scroll: Off" else "Scroll: ${"%.1f".format(scrollSpeed)}x",
                     color = Color(0xFFE2E8F0),
-                    fontSize = 12.sp
+                    fontSize = 11.sp
                 )
                 Slider(
                     value = scrollSpeed,
@@ -415,15 +500,13 @@ private fun TopTranscriptZone(
 
     LaunchedEffect(turns.size, partial?.text) {
         val total = turns.size + if (partial != null) 1 else 0
-        if (total > 0) {
-            listState.animateScrollToItem(total - 1)
-        }
+        if (total > 0) listState.animateScrollToItem(total - 1)
     }
 
     Surface(
         modifier = modifier.border(1.dp, Color(0xFF18181B), RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF050505)
+        color = Color(0xFF05070B)
     ) {
         Column(
             modifier = Modifier
@@ -446,7 +529,7 @@ private fun TopTranscriptZone(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(end = 8.dp)
                 )
-                AudioEqualizerBars(rms = state.captureState.audioLevelRms)
+                DynamicWaveformCanvas(rms = state.captureState.audioLevelRms)
             }
 
             LazyColumn(
@@ -454,15 +537,15 @@ private fun TopTranscriptZone(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 3.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 if (turns.isEmpty() && partial == null) {
                     item {
                         Text(
-                            text = "Tap LISTEN for live STT or tap Simulate to test a question…",
+                            text = "Tap LISTEN for live STT or pick a warmup question below…",
                             color = Color(0xFF52525B),
-                            fontSize = 13.sp
+                            fontSize = 12.sp
                         )
                     }
                 }
@@ -480,42 +563,32 @@ private fun TopTranscriptZone(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(top = 2.dp)
             ) {
-                item {
-                    ActionPill("Force", Icons.Default.Bolt, Color(0xFF34D399), onForceAnswer)
-                }
-                item {
-                    ActionPill("Follow-Up", Icons.Default.AutoAwesome, Color(0xFF38BDF8), onFollowUp)
-                }
-                item {
-                    ActionPill("Snap & Solve", Icons.Default.CameraAlt, Color(0xFFF59E0B), onOpenSnap)
-                }
-                item {
-                    ActionPill("Simulate", Icons.Default.Quiz, Color(0xFF34D399), onSimulateClick)
-                }
-                item {
-                    ActionPill("Swap", Icons.Default.SwapHoriz, Color(0xFFA78BFA), onSwapSpeakers)
-                }
+                item { ActionPill("Force", Icons.Default.Bolt, Color(0xFF34D399), onForceAnswer) }
+                item { ActionPill("Follow-Up", Icons.Default.AutoAwesome, Color(0xFF38BDF8), onFollowUp) }
+                item { ActionPill("Snap & Solve", Icons.Default.CameraAlt, Color(0xFFF59E0B), onOpenSnap) }
+                item { ActionPill("Simulate", Icons.Default.Quiz, Color(0xFF34D399), onSimulateClick) }
+                item { ActionPill("Swap", Icons.Default.SwapHoriz, Color(0xFFA78BFA), onSwapSpeakers) }
             }
         }
     }
 }
 
 @Composable
-private fun AudioEqualizerBars(rms: Float) {
-    val weights = listOf(0.45f, 0.85f, 1.0f, 0.7f, 0.5f)
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.height(14.dp)
-    ) {
-        weights.forEach { w ->
-            val h = (4f + rms * 10f * w).coerceIn(3f, 14f)
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height(h.dp)
-                    .clip(CircleShape)
-                    .background(if (rms > 0.08f) Color(0xFF34D399) else Color(0xFF27272A))
+private fun DynamicWaveformCanvas(rms: Float) {
+    val animatedRms by animateFloatAsState(targetValue = rms, animationSpec = tween(90), label = "rms")
+    Canvas(modifier = Modifier.width(54.dp).height(16.dp)) {
+        val bars = 7
+        val barWidth = size.width / (bars * 2f - 1f)
+        val factors = listOf(0.4f, 0.7f, 0.95f, 1.0f, 0.85f, 0.65f, 0.45f)
+        val brush = Brush.verticalGradient(listOf(Color(0xFF38BDF8), Color(0xFF34D399)))
+        for (i in 0 until bars) {
+            val h = (3.dp.toPx() + animatedRms * size.height * factors[i]).coerceIn(3.dp.toPx(), size.height)
+            val top = (size.height - h) / 2f
+            drawRoundRect(
+                brush = if (animatedRms > 0.05f) brush else Brush.verticalGradient(listOf(Color(0xFF27272A), Color(0xFF27272A))),
+                topLeft = Offset(i * barWidth * 2f, top),
+                size = Size(barWidth, h),
+                cornerRadius = CornerRadius(4f, 4f)
             )
         }
     }
@@ -534,16 +607,11 @@ private fun TranscriptLine(speaker: SpeakerRole, text: String, isPartial: Boolea
         SpeakerRole.UNKNOWN -> "MIC"
     }
     Row(verticalAlignment = Alignment.Top) {
-        Text(
-            text = "[$tag] ",
-            color = badgeColor,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Text("[$tag] ", color = badgeColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         Text(
             text = text,
             color = if (isPartial) Color(0xFF94A3B8) else Color(0xFFE2E8F0),
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
@@ -551,18 +619,13 @@ private fun TranscriptLine(speaker: SpeakerRole, text: String, isPartial: Boolea
 }
 
 @Composable
-private fun ActionPill(
-    label: String,
-    icon: ImageVector,
-    tint: Color,
-    onClick: () -> Unit
-) {
+private fun ActionPill(label: String, icon: ImageVector, tint: Color, onClick: () -> Unit) {
     AssistChip(
         onClick = onClick,
         label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White) },
         leadingIcon = { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp)) },
-        colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFF111827)),
-        border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = Color(0xFF1F2937))
+        colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFF0F172A)),
+        border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = Color(0xFF1E293B))
     )
 }
 
@@ -570,11 +633,20 @@ private fun ActionPill(
 private fun HeroTeleprompterZone(
     modifier: Modifier,
     aiState: AiAnswerState,
+    hasGeminiKey: Boolean,
+    overlayGranted: Boolean,
+    personaName: String,
+    selectedTone: AnswerToneMode,
     historyCount: Int,
     historyIndex: Int?,
     onPrevAnswer: () -> Unit,
     onNextAnswer: () -> Unit,
-    onSimulateSample: () -> Unit,
+    onRefineDirective: (String) -> Unit,
+    onBookmarkStar: () -> Unit,
+    onToneSelected: (AnswerToneMode) -> Unit,
+    onSimulateQuestion: (String) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenOverlaySettings: () -> Unit,
     fontSizeSp: Float,
     scrollSpeed: Float
 ) {
@@ -593,9 +665,7 @@ private fun HeroTeleprompterZone(
         is AiAnswerState.Complete -> aiState.questionText
         else -> ""
     }
-    LaunchedEffect(questionKey, historyIndex) {
-        scrollState.scrollTo(0)
-    }
+    LaunchedEffect(questionKey, historyIndex) { scrollState.scrollTo(0) }
 
     LaunchedEffect(scrollSpeed, currentBody.length, isDragged) {
         if (scrollSpeed > 0.05f && !isDragged && currentBody.isNotEmpty()) {
@@ -610,7 +680,7 @@ private fun HeroTeleprompterZone(
     }
 
     Surface(
-        modifier = modifier.border(1.dp, Color(0xFF18181B), RoundedCornerShape(18.dp)),
+        modifier = modifier.border(1.dp, Color(0xFF1E293B), RoundedCornerShape(18.dp)),
         shape = RoundedCornerShape(18.dp),
         color = Color.Black
     ) {
@@ -622,56 +692,32 @@ private fun HeroTeleprompterZone(
         ) {
             when (aiState) {
                 AiAnswerState.Idle, AiAnswerState.Listening -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(horizontal = 12.dp)
-                        ) {
-                            Text(
-                                text = "EYE-CONTACT TELEPROMPTER READY",
-                                color = Color(0xFF34D399),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.2.sp
-                            )
-                            Text(
-                                text = "3-bullet glanceable anchors + tailored scripts stream here at sub-second latency when an interviewer finishes speaking.",
-                                color = Color(0xFF71717A),
-                                fontSize = 14.sp
-                            )
-                            Button(
-                                onClick = onSimulateSample,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF065F46),
-                                    contentColor = Color(0xFF6EE7B7)
-                                )
-                            ) {
-                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Text(" Run Sample Interview Question", fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
+                    ReadyStateDashboard(
+                        hasGeminiKey = hasGeminiKey,
+                        overlayGranted = overlayGranted,
+                        personaName = personaName,
+                        selectedTone = selectedTone,
+                        onToneSelected = onToneSelected,
+                        onSimulateQuestion = onSimulateQuestion,
+                        onOpenSettings = onOpenSettings,
+                        onOpenOverlaySettings = onOpenOverlaySettings
+                    )
                 }
 
                 is AiAnswerState.Suppressed -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "Quiet Mode — ${aiState.reason}",
-                            color = Color(0xFF52525B),
-                            fontSize = 14.sp
-                        )
+                        Text("Quiet Mode — ${aiState.reason}", color = Color(0xFF52525B), fontSize = 14.sp)
                     }
                 }
 
                 is AiAnswerState.Error -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = aiState.message,
-                            color = Color(0xFFF87171),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(aiState.message, color = Color(0xFFF87171), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            if (!hasGeminiKey) {
+                                Button(onClick = onOpenSettings) { Text("Add Gemini Key in Settings") }
+                            }
+                        }
                     }
                 }
 
@@ -687,37 +733,34 @@ private fun HeroTeleprompterZone(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         CategoryBadge(category = category, isStreaming = isStreaming)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (historyCount > 1) {
-                                IconButton(onClick = onPrevAnswer, modifier = Modifier.size(26.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous answer", tint = Color(0xFF94A3B8))
+                                IconButton(onClick = onPrevAnswer, modifier = Modifier.size(24.dp)) {
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Prev", tint = Color(0xFF94A3B8))
                                 }
                                 Text(
                                     text = if (historyIndex != null) "${historyIndex + 1}/$historyCount" else "Live",
                                     color = Color(0xFF94A3B8),
-                                    fontSize = 11.sp
+                                    fontSize = 10.sp
                                 )
-                                IconButton(onClick = onNextAnswer, modifier = Modifier.size(26.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next answer", tint = Color(0xFF94A3B8))
+                                IconButton(onClick = onNextAnswer, modifier = Modifier.size(24.dp)) {
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next", tint = Color(0xFF94A3B8))
                                 }
                             }
                             if (latencyMs != null) {
-                                Text(
-                                    text = "${latencyMs}ms",
-                                    color = Color(0xFF34D399),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Text("${latencyMs}ms", color = Color(0xFF34D399), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                            if (!isStreaming) {
+                                IconButton(onClick = onBookmarkStar, modifier = Modifier.size(26.dp)) {
+                                    Icon(Icons.Default.BookmarkAdd, contentDescription = "Save to STAR Bank", tint = Color(0xFFF59E0B), modifier = Modifier.size(16.dp))
+                                }
                             }
                             if (currentBody.isNotBlank()) {
                                 IconButton(
                                     onClick = { clipboard.setText(AnnotatedString(currentBody)) },
                                     modifier = Modifier.size(26.dp)
                                 ) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy answer", tint = Color(0xFF94A3B8), modifier = Modifier.size(15.dp))
+                                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy", tint = Color(0xFF94A3B8), modifier = Modifier.size(15.dp))
                                 }
                             }
                         }
@@ -739,7 +782,7 @@ private fun HeroTeleprompterZone(
                                     Text(
                                         text = "• $bullet",
                                         color = Color(0xFF6EE7B7),
-                                        fontSize = (fontSizeSp * 0.85f).coerceAtLeast(14f).sp,
+                                        fontSize = (fontSizeSp * 0.84f).coerceAtLeast(14f).sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                 }
@@ -755,14 +798,196 @@ private fun HeroTeleprompterZone(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FormattedTeleprompterBody(
-                            body = currentBody.ifBlank { "Generating response…" },
+                            body = currentBody.ifBlank { "Thinking & streaming…" },
                             fontSizeSp = fontSizeSp,
                             onCopyCode = { code -> clipboard.setText(AnnotatedString(code)) }
                         )
-                        Spacer(Modifier.height(48.dp))
+                        Spacer(Modifier.height(24.dp))
+                    }
+
+                    // Tactical Post-Answer Refinement Bar
+                    if (!isStreaming) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            item {
+                                RefineChip("+ Metrics") {
+                                    onRefineDirective("Inject concrete quantified metrics and business impact from the Resume.")
+                                }
+                            }
+                            item {
+                                RefineChip("30s Crisp") {
+                                    onRefineDirective("Condense into a punchy 30-second version without losing key substance.")
+                                }
+                            }
+                            item {
+                                RefineChip("Trade-offs") {
+                                    onRefineDirective("Add architectural trade-offs, failure modes, and scalability limits.")
+                                }
+                            }
+                            item {
+                                RefineChip("Simplify") {
+                                    onRefineDirective("Explain more simply and conversationally for spoken delivery.")
+                                }
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RefineChip(label: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(999.dp),
+        color = Color(0xFF0B1120),
+        modifier = Modifier.border(1.dp, Color(0xFF1E293B), RoundedCornerShape(999.dp))
+    ) {
+        Text(
+            text = label,
+            color = Color(0xFF38BDF8),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+        )
+    }
+}
+
+@Composable
+private fun ReadyStateDashboard(
+    hasGeminiKey: Boolean,
+    overlayGranted: Boolean,
+    personaName: String,
+    selectedTone: AnswerToneMode,
+    onToneSelected: (AnswerToneMode) -> Unit,
+    onSimulateQuestion: (String) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenOverlaySettings: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "COPILOT READINESS",
+            color = Color(0xFF34D399),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.1.sp
+        )
+
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            item {
+                ReadinessPill(
+                    label = if (hasGeminiKey) "Gemini Key ✓" else "Add Gemini Key",
+                    ready = hasGeminiKey,
+                    onClick = onOpenSettings
+                )
+            }
+            item {
+                ReadinessPill(
+                    label = if (overlayGranted) "Overlay ✓" else "Enable Overlay",
+                    ready = overlayGranted,
+                    onClick = onOpenOverlaySettings
+                )
+            }
+            item {
+                ReadinessPill(
+                    label = personaName,
+                    ready = true,
+                    onClick = {}
+                )
+            }
+        }
+
+        Text(
+            text = "RESPONSE DEPTH & TONE",
+            color = Color(0xFF94A3B8),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp
+        )
+
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(AnswerToneMode.entries) { mode ->
+                FilterChip(
+                    selected = mode == selectedTone,
+                    onClick = { onToneSelected(mode) },
+                    label = { Text(mode.label, fontSize = 11.sp) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFF065F46),
+                        selectedLabelColor = Color(0xFF6EE7B7),
+                        containerColor = Color(0xFF0B1120),
+                        labelColor = Color(0xFF94A3B8)
+                    )
+                )
+            }
+        }
+
+        Text(
+            text = "INSTANT WARMUP QUESTIONS",
+            color = Color(0xFF94A3B8),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp
+        )
+
+        WarmupQuestionCard(
+            category = "BEHAVIORAL",
+            prompt = "Tell me about a time you solved a high-stakes production latency issue.",
+            onClick = { onSimulateQuestion("Tell me about a time you solved a high-stakes production latency issue.") }
+        )
+        WarmupQuestionCard(
+            category = "TECHNICAL",
+            prompt = "How would you architect a zero-drop Foreground Service audio streaming pipeline?",
+            onClick = { onSimulateQuestion("How would you architect a zero-drop Foreground Service audio streaming pipeline?") }
+        )
+        WarmupQuestionCard(
+            category = "CODING",
+            prompt = "Design a thread-safe O(1) LRU Cache in Kotlin and explain its complexity.",
+            onClick = { onSimulateQuestion("Design a thread-safe O(1) LRU Cache in Kotlin and explain its complexity.") }
+        )
+    }
+}
+
+@Composable
+private fun ReadinessPill(label: String, ready: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(999.dp),
+        color = if (ready) Color(0xFF031A13) else Color(0xFF2B1803),
+        modifier = Modifier.border(
+            1.dp,
+            if (ready) Color(0xFF065F46) else Color(0xFFD97706),
+            RoundedCornerShape(999.dp)
+        )
+    ) {
+        Text(
+            text = label,
+            color = if (ready) Color(0xFF6EE7B7) else Color(0xFFFBBF24),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+        )
+    }
+}
+
+@Composable
+private fun WarmupQuestionCard(category: String, prompt: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0xFF070A0F),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(12.dp))
+    ) {
+        Column(modifier = Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(category, color = Color(0xFF38BDF8), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+            Text(prompt, color = Color(0xFFE2E8F0), fontSize = 13.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -871,10 +1096,7 @@ private fun AnnotatedString.Builder.appendBoldMarkdown(segment: String) {
 }
 
 @Composable
-private fun SimulateQuestionDialog(
-    onSubmit: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
+private fun SimulateQuestionDialog(onSubmit: (String) -> Unit, onDismiss: () -> Unit) {
     var input by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -888,12 +1110,8 @@ private fun SimulateQuestionDialog(
                 minLines = 3
             )
         },
-        confirmButton = {
-            Button(onClick = { onSubmit(input) }) { Text("Stream Answer") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
+        confirmButton = { Button(onClick = { onSubmit(input) }) { Text("Stream Answer") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
 
@@ -906,12 +1124,19 @@ private fun CategoryBadge(category: QuestionCategory, isStreaming: Boolean) {
         QuestionCategory.SMALL_TALK -> Color(0xFF71717A)
         QuestionCategory.GENERAL -> Color(0xFFA78BFA)
     }
+    val pulseTransition = rememberInfiniteTransition(label = "streamPulse")
+    val pulseAlpha by pulseTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(550), RepeatMode.Reverse),
+        label = "pulseAlpha"
+    )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
             modifier = Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(if (isStreaming) Color(0xFF34D399) else color)
+                .background((if (isStreaming) Color(0xFF34D399) else color).copy(alpha = if (isStreaming) pulseAlpha else 1f))
         )
         Text(
             text = if (isStreaming) "${category.name} • STREAMING" else category.name,
