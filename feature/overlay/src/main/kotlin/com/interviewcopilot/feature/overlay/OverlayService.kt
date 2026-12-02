@@ -67,6 +67,7 @@ import com.interviewcopilot.core.audio.SessionBus
 import com.interviewcopilot.core.database.repository.UserPreferencesRepository
 import com.interviewcopilot.core.model.AiAnswerState
 import com.interviewcopilot.core.model.UserPreferences
+import com.interviewcopilot.core.ui.RichAnswerBody
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -336,13 +337,21 @@ class OverlayService : Service() {
                             state.anchors.forEach { a ->
                                 Text("• $a", color = Color(0xFF6EE7B7), fontSize = (overlayFontSp - 1f).coerceAtLeast(11f).sp, fontWeight = FontWeight.Bold)
                             }
-                            Text(state.body, color = Color.White, fontSize = overlayFontSp.sp, lineHeight = (overlayFontSp * 1.35f).sp)
+                            RichAnswerBody(
+                                text = state.body,
+                                fontSizeSp = overlayFontSp,
+                                showCodeCopyButton = false
+                            )
                         }
                         is AiAnswerState.Complete -> {
                             state.anchors.forEach { a ->
                                 Text("• $a", color = Color(0xFF6EE7B7), fontSize = (overlayFontSp - 1f).coerceAtLeast(11f).sp, fontWeight = FontWeight.Bold)
                             }
-                            Text(state.body, color = Color.White, fontSize = overlayFontSp.sp, lineHeight = (overlayFontSp * 1.35f).sp)
+                            RichAnswerBody(
+                                text = state.body,
+                                fontSizeSp = overlayFontSp,
+                                showCodeCopyButton = false
+                            )
                         }
                         is AiAnswerState.Error -> {
                             Text(state.message, color = Color(0xFFF87171), fontSize = 12.sp)

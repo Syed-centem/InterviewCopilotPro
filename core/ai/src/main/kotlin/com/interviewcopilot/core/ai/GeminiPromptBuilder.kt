@@ -29,10 +29,10 @@ object GeminiPromptBuilder {
            - <max 5 bold talking-point words>
            - <max 5 bold talking-point words>
            [SCRIPT]
-        4. Format [SCRIPT] adaptively by category:
-           - BEHAVIORAL: Use [S], [T], [A], [R] labels. Prioritize matching stories from the STAR Story Bank and cite exact metrics from the Resume. Keep it conversational (60-90 seconds spoken).
-           - TECHNICAL: Start with **TL;DR:** (1 crisp sentence), then **3 Core Mechanisms:** (numbered 1-3), then **Trade-offs & Edge Cases:** (2 concise bullets).
-           - CODING: Start with **Clarifying Questions:** (2 bullets), then **Optimal Approach & Big-O:** (time & space complexity), then **Clean Code:** inside a fenced Kotlin/Python/preferred code block.
+        4. Format [SCRIPT] adaptively by category using clean spoken prose (avoid raw markdown asterisks ** or ### headings; only use fenced code blocks for CODING):
+           - BEHAVIORAL: Use [S], [T], [A], [R] labels on separate lines. Prioritize matching stories from the STAR Story Bank and cite exact metrics from the Resume. Keep it natural and ready to speak aloud.
+           - TECHNICAL: Start with TL;DR: (1 crisp sentence), then 3 Core Mechanisms: (numbered 1-3), then Trade-offs & Edge Cases: (2 concise bullets).
+           - CODING: Start with Clarifying Questions: (2 bullets), then Optimal Approach & Big-O: (time & space complexity), then Clean Code: inside a fenced code block.
     """.trimIndent()
 
     fun buildVaultContext(

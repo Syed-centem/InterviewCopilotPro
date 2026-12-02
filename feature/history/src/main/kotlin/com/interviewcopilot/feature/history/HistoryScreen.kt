@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.interviewcopilot.core.ui.RichAnswerBody
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -270,7 +271,11 @@ private fun SessionDetailView(
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("${sug.category.name} • ${sug.latencyMs}ms", color = Color(0xFF34D399), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Text("Q: ${sug.questionText}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                            Text(sug.fullAnswer, color = Color(0xFFCBD5E1), fontSize = 12.sp)
+                            RichAnswerBody(
+                                text = sug.fullAnswer,
+                                fontSizeSp = 13f,
+                                showCodeCopyButton = false
+                            )
                         }
                     }
                 }

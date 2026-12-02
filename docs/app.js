@@ -135,10 +135,32 @@ function renderFormattedScript(body) {
 }
 
 function formatProse(text) {
-  return escapeHtml(text)
+  return text
+    .split("\n")
+    .map((line) => {
+      const trimmed = line.trimStart();
+      if (/^#{1,6}\s+/.test(trimmed)) {
+        const heading = trimmed.replace(/^#{1,6}\s+/, "");
+        return `<div class="hl" style="margin-top:4px;font-weight:800;">${formatInlineClean(heading)}</div>`;
+      }
+      if (/^[-*•]\s+/.test(trimmed)) {
+        const item = trimmed.replace(/^[-*•]\s+/, "");
+        return `<span style="color:#34d399;font-weight:700;">&bull;</span> ${formatInlineClean(item)}`;
+      }
+      return formatInlineClean(line);
+    })
+    .join("<br/>")
+    .replace(/<div([^>]*)>(.*?)<\/div><br\/>/g, "<div$1>$2</div>");
+}
+
+function formatInlineClean(line) {
+  return escapeHtml(line)
     .replace(/\[(S|T|A|R)\]/g, '<span class="star-tag">[$1]</span>')
-    .replace(/\*\*(.*?)\*\*/g, '<span class="hl">$1</span>')
-    .replace(/\n/g, "<br/>");
+    .replace(/\*\*([^*]+)\*\*/g, '<span class="hl">$1</span>')
+    .replace(/`([^`]+)`/g, '<code style="color:#fbbf24;font-family:ui-monospace,monospace;">$1</code>')
+    .replace(/\*([^*\n]+)\*/g, "<em>$1</em>")
+    .replace(/\*\*/g, "")
+    .replace(/`/g, "");
 }
 
 function parseStreamProtocol(raw) {
@@ -156,7 +178,7 @@ function parseStreamProtocol(raw) {
     anchors = trimmed
       .slice(aIdx + 9, end)
       .split("\n")
-      .map((l) => l.trim().replace(/^[-*•]\s*/, ""))
+      .map((l) => l.trim().replace(/^[-*•]\s*/, "").replace(/\*\*/g, "").replace(/`/g, "").trim())
       .filter((l) => l && !l.startsWith("["))
       .slice(0, 3);
   }

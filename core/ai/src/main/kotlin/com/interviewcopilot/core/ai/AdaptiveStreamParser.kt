@@ -46,7 +46,15 @@ class AdaptiveStreamParser {
             val endIdx = if (scriptIndex > anchorsIndex) scriptIndex else trimmed.length
             val section = trimmed.substring(anchorsIndex + "[ANCHORS]".length, endIdx)
             section.lines()
-                .map { it.trim().removePrefix("-").removePrefix("*").removePrefix("•").trim() }
+                .map {
+                    it.trim()
+                        .removePrefix("-")
+                        .removePrefix("*")
+                        .removePrefix("•")
+                        .replace("**", "")
+                        .replace("`", "")
+                        .trim()
+                }
                 .filter { it.isNotEmpty() && !it.startsWith("[") }
                 .take(3)
         } else {

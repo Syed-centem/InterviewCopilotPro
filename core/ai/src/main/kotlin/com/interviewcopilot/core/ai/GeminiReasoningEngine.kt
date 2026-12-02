@@ -77,29 +77,47 @@ class GeminiReasoningEngine @Inject constructor(
             vaultContextText = vaultContext
         )
 
-        val textChunkFlow: Flow<String> = if (cachedName != null) {
-            cacheManager.streamWithCachedContent(
-                apiKey = apiKey,
-                cachedContentName = cachedName,
-                userPrompt = userPrompt
-            )
-        } else {
+        suspend fun streamDirectSdk(): Flow<String> {
             val combinedSysPrompt = "$sysPrompt\n\n$vaultContext"
             val model = GenerativeModel(
                 modelName = MODEL_GEMINI_25_FLASH,
                 apiKey = apiKey,
                 generationConfig = generationConfig {
                     temperature = 0.35f
-                    maxOutputTokens = 1200
+                    maxOutputTokens = 1400
                 },
                 systemInstruction = content { text(combinedSysPrompt) }
             )
-            flow {
+            return flow {
                 model.generateContentStream(userPrompt).collect { resp ->
                     val txt = resp.text
                     if (!txt.isNullOrEmpty()) emit(txt)
                 }
             }
+        }
+
+        val textChunkFlow: Flow<String> = if (cachedName != null) {
+            flow {
+                var emittedAny = false
+                try {
+                    cacheManager.streamWithCachedContent(
+                        apiKey = apiKey,
+                        cachedContentName = cachedName,
+                        userPrompt = userPrompt
+                    ).collect { chunk ->
+                        emittedAny = true
+                        emit(chunk)
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    if (!emittedAny) {
+                        streamDirectSdk().collect { emit(it) }
+                    }
+                }
+            }
+        } else {
+            streamDirectSdk()
         }
 
         try {

@@ -25,6 +25,7 @@ rootProject.name = "InterviewCopilotPro"
 include(":app")
 include(":core:model")
 include(":core:common")
+include(":core:ui")
 include(":core:security")
 include(":core:database")
 include(":core:network")

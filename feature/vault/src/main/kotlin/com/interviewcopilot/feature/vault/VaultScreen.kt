@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.interviewcopilot.core.model.StarStory
+import com.interviewcopilot.core.ui.RichAnswerBody
 
 @Composable
 fun VaultScreen(
@@ -426,7 +427,11 @@ private fun PredictedQuestionsTab(
                             Text("• $anchor", color = Color(0xFF6EE7B7), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.height(2.dp))
-                        Text(item.suggestedAnswer, color = Color(0xFFCBD5E1), fontSize = 13.sp, lineHeight = 18.sp)
+                        RichAnswerBody(
+                            text = item.suggestedAnswer,
+                            fontSizeSp = 13.5f,
+                            showCodeCopyButton = true
+                        )
                     }
                 }
             }
