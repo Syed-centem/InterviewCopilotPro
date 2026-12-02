@@ -1,0 +1,3 @@
+-keepattributes *Annotation*
+-dontwarn com.google.ai.client.generativeai.**
+-keep class com.interviewcopilot.core.model.** { *; }

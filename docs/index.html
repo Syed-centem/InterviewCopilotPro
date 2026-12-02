@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InterviewCopilot Pro — Native Android AI Interview Copilot</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --card: #080b10;
+      --border: #1e293b;
+      --emerald: #34d399;
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.6;
+      padding: 40px 20px 80px;
+    }
+    .container { max-width: 980px; margin: 0 auto; }
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      color: var(--emerald);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      font-weight: 800;
+      line-height: 1.1;
+      margin-bottom: 16px;
+      background: linear-gradient(90deg, #ffffff 0%, #34d399 55%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .subtitle {
+      font-size: 1.15rem;
+      color: var(--muted);
+      max-width: 720px;
+      margin-bottom: 28px;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 48px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 22px;
+      border-radius: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      font-size: 0.95rem;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); opacity: 0.92; }
+    .btn-primary { background: var(--emerald); color: #000000; }
+    .btn-secondary {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 18px;
+      margin-bottom: 42px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+    .card h3 {
+      font-size: 1.05rem;
+      margin-bottom: 8px;
+      color: #ffffff;
+    }
+    .card p { font-size: 0.92rem; color: var(--muted); }
+    .pill {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+      display: block;
+    }
+    .specs {
+      background: #05070a;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+    }
+    .specs h2 { font-size: 1.25rem; margin-bottom: 12px; }
+    .specs ul { list-style: none; display: grid; gap: 8px; color: var(--muted); font-size: 0.93rem; }
+    .specs li strong { color: var(--text); }
+    footer {
+      margin-top: 48px;
+      color: #64748b;
+      font-size: 0.85rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <span class="badge">Android Min SDK 29 &bull; Target SDK 35 &bull; Gemini 2.5 Flash</span>
+    <h1>InterviewCopilot Pro</h1>
+    <p class="subtitle">
+      Pure OLED Black, ultra-low-latency native Android AI interview copilot. Dual-mode audio pipeline,
+      real-time adaptive STAR/Technical/Coding teleprompter, CameraX Snap &amp; Solve, and stealth floating overlay.
+    </p>
+
+    <div class="cta-row">
+      <a class="btn btn-primary" href="https://github.com/Syed-centem/InterviewCopilotPro/actions">Get Debug APK (CI &amp; Releases)</a>
+      <a class="btn btn-secondary" href="https://github.com/Syed-centem/InterviewCopilotPro">View Source on GitHub</a>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <span class="pill">Dual-Mode Audio FGS</span>
+        <h3>On-Device + Deepgram Nova-3</h3>
+        <p>Persistent Foreground Service supporting zero-cost Android SpeechRecognizer (anti-5s timeout loop) and Deepgram Nova-3 WebSocket diarization with AudioPlaybackCapture.</p>
+      </div>
+      <div class="card">
+        <span class="pill">Gemini 2.5 Flash</span>
+        <h3>Adaptive 0.5s Anchor Bullets</h3>
+        <p>Classifies Behavioral (STAR), Technical (TL;DR &rarr; Mechanisms), Coding (Big-O + Code), or suppresses small talk while pinning 3 bold anchor bullets.</p>
+      </div>
+      <div class="card">
+        <span class="pill">Multimodal Vision</span>
+        <h3>1-Tap Snap &amp; Solve</h3>
+        <p>CameraX and optional screen capture compress whiteboard or coding problems and stream solutions alongside live transcript context.</p>
+      </div>
+      <div class="card">
+        <span class="pill">Stealth Overlay</span>
+        <h3>Floating Bubble &amp; Panic Hide</h3>
+        <p>Draggable, resizable translucent Compose overlay over Zoom, Google Meet, or Teams with live opacity slider and instant Panic Hide.</p>
+      </div>
+      <div class="card">
+        <span class="pill">Knowledge Vault</span>
+        <h3>Personas, STAR Bank &amp; Top-15</h3>
+        <p>Room DB profiles for Resume, Job Description, Company Values, STAR Story Bank, and pre-interview Top-15 Question Predictor.</p>
+      </div>
+      <div class="card">
+        <span class="pill">Coach &amp; BYOK</span>
+        <h3>Scorecards &amp; Encrypted Keys</h3>
+        <p>Post-interview analytics with filler-word alerts plus AES-256-GCM encrypted API key storage and live latency diagnostics.</p>
+      </div>
+    </div>
+
+    <div class="specs">
+      <h2>Quick Start (BYOK)</h2>
+      <ul>
+        <li><strong>1. Install APK:</strong> Download <code>app-debug.apk</code> from GitHub Releases or build locally with <code>./gradlew assembleDebug</code>.</li>
+        <li><strong>2. Add API Keys:</strong> Open the <strong>Settings</strong> tab, paste your Gemini API key (and optional Deepgram key), and tap <strong>Test Latency</strong>.</li>
+        <li><strong>3. Load Vault:</strong> Paste your Resume, JD, and STAR stories in <strong>Vault</strong>, then run <strong>Predict Top 15 Likely Questions</strong>.</li>
+        <li><strong>4. Go Live:</strong> Tap <strong>LISTEN</strong> in <strong>Copilot</strong> and toggle the stealth floating overlay when on a call.</li>
+      </ul>
+    </div>
+
+    <footer>
+      InterviewCopilot Pro &bull; Built with Kotlin, Jetpack Compose Material 3, Hilt, Room &amp; CameraX
+    </footer>
+  </div>
+</body>
+</html>
