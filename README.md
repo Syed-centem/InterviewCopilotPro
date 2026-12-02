@@ -2,6 +2,14 @@
 
 Flagship native Android application (**Kotlin + Jetpack Compose Material 3 + Hilt + Room + CameraX**) built for ultra-low-latency live interview transcription, multimodal screen/whiteboard analysis, and glanceable OLED teleprompter responses powered by **Gemini 2.5 Flash** and **Deepgram Nova-3**.
 
+## Screenshots (UI Previews)
+
+> *High-fidelity UI previews matching the implemented Jetpack Compose Material 3 OLED screens.*
+
+| Eye-Contact Teleprompter | Stealth Floating Overlay | Persona & Top-15 Vault | Coach Scorecard & BYOK |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/teleprompter.png" width="210" alt="Eye-Contact Teleprompter" /> | <img src="docs/screenshots/overlay.png" width="210" alt="Stealth Floating Overlay" /> | <img src="docs/screenshots/vault.png" width="210" alt="Persona & Top-15 Vault" /> | <img src="docs/screenshots/coach_byok.png" width="210" alt="Coach Scorecard & BYOK" /> |
+
 ## Key Capabilities
 - **Dual-Mode Low-Latency Audio Pipeline (Foreground Service):**
   - **Engine A (Zero-Cost On-Device):** Android `SpeechRecognizer` with `EXTRA_PARTIAL_RESULTS` and an anti-5s-timeout auto-restart state machine.
