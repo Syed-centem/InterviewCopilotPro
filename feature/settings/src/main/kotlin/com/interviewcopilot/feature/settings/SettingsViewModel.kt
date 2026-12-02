@@ -79,6 +79,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { prefsRepository.setAudioEngineMode(mode) }
     }
 
+    fun setVolumeKeyTrigger(enabled: Boolean) {
+        viewModelScope.launch { prefsRepository.setVolumeKeyTrigger(enabled) }
+    }
+
     fun runLatencyDiagnostics() {
         apiKeyVault.setGeminiApiKey(geminiInput.value)
         apiKeyVault.setDeepgramApiKey(deepgramInput.value)

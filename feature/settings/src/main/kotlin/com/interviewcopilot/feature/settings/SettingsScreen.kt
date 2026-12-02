@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -233,6 +234,32 @@ fun SettingsScreen(
                         Text("Live speaker diarization + 1200ms endpointing", color = Color(0xFF94A3B8), fontSize = 12.sp)
                     }
                 }
+            }
+        }
+
+        // Hardware Stealth Trigger
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = Color(0xFF0A0A0A),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, Color(0xFF1F2937), RoundedCornerShape(14.dp))
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text("Volume-Down Hands-Free Trigger", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("Press Volume Down during capture to Force Answer without touching screen", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                }
+                Switch(
+                    checked = state.preferences.volumeKeyTrigger,
+                    onCheckedChange = viewModel::setVolumeKeyTrigger
+                )
             }
         }
 

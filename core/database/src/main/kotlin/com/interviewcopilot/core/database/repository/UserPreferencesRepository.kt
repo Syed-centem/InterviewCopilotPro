@@ -41,7 +41,8 @@ class UserPreferencesRepository @Inject constructor(
             teleprompterScrollSpeed = prefs[KEY_SCROLL_SPEED] ?: 1.0f,
             overlayOpacity = prefs[KEY_OVERLAY_OPACITY] ?: 0.88f,
             swapSpeakers = prefs[KEY_SWAP_SPEAKERS] ?: false,
-            answerToneMode = tone
+            answerToneMode = tone,
+            volumeKeyTrigger = prefs[KEY_VOLUME_TRIGGER] ?: false
         )
     }
 
@@ -77,6 +78,10 @@ class UserPreferencesRepository @Inject constructor(
         context.userPrefsDataStore.edit { it[KEY_TONE_MODE] = tone.name }
     }
 
+    suspend fun setVolumeKeyTrigger(enabled: Boolean) {
+        context.userPrefsDataStore.edit { it[KEY_VOLUME_TRIGGER] = enabled }
+    }
+
     private companion object {
         val KEY_ACTIVE_PERSONA_ID = longPreferencesKey("active_persona_id")
         val KEY_ENGINE = stringPreferencesKey("audio_engine_mode")
@@ -86,5 +91,6 @@ class UserPreferencesRepository @Inject constructor(
         val KEY_OVERLAY_OPACITY = floatPreferencesKey("overlay_opacity")
         val KEY_SWAP_SPEAKERS = booleanPreferencesKey("swap_speakers")
         val KEY_TONE_MODE = stringPreferencesKey("answer_tone_mode")
+        val KEY_VOLUME_TRIGGER = booleanPreferencesKey("volume_key_trigger")
     }
 }

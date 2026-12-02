@@ -99,6 +99,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.interviewcopilot.core.common.FillerWordAnalyzer
 import com.interviewcopilot.core.model.AiAnswerState
 import com.interviewcopilot.core.model.AnswerToneMode
 import com.interviewcopilot.core.model.AudioEngineMode
@@ -581,6 +582,11 @@ private fun TopTranscriptZone(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 val personaLabel = state.activePersona?.name ?: "Default Persona"
+                val candidateFillerCount = remember(turns) {
+                    FillerWordAnalyzer.analyze(
+                        turns.filter { it.speaker == SpeakerRole.CANDIDATE }.map { it.text }
+                    ).sumOf { it.count }
+                }
                 Text(
                     text = "${state.captureState.sttStatusText} • $personaLabel" +
                         (state.captureState.sttLatencyMs?.let { " • ${it}ms" } ?: ""),
@@ -588,8 +594,23 @@ private fun TopTranscriptZone(
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    modifier = Modifier.weight(1f).padding(end = 6.dp)
                 )
+                if (candidateFillerCount > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFF2B1803),
+                        modifier = Modifier.padding(end = 6.dp)
+                    ) {
+                        Text(
+                            text = "Fillers: $candidateFillerCount",
+                            color = Color(0xFFFBBF24),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
                 DynamicWaveformCanvas(rms = state.captureState.audioLevelRms)
             }
 
@@ -943,6 +964,28 @@ private fun ReadyStateDashboard(
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 1.1.sp
         )
+
+        if (!hasGeminiKey) {
+            Surface(
+                onClick = onOpenSettings,
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFF0A1424),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Color(0xFF1E3A5F), RoundedCornerShape(14.dp))
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Quick Setup (30 seconds)", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        text = "1. Add your free Gemini API key in Settings (encrypted locally AES-256-GCM).\n2. Import your PDF/TXT Resume in Vault → Ready!",
+                        color = Color(0xFFE2E8F0),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                    Text("Tap here to add Gemini Key →", color = Color(0xFF34D399), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             item {

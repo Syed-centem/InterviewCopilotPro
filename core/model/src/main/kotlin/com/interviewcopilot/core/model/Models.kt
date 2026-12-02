@@ -150,7 +150,8 @@ data class UserPreferences(
     val teleprompterScrollSpeed: Float = 1.0f,
     val overlayOpacity: Float = 0.88f,
     val swapSpeakers: Boolean = false,
-    val answerToneMode: AnswerToneMode = AnswerToneMode.BALANCED_60S
+    val answerToneMode: AnswerToneMode = AnswerToneMode.BALANCED_60S,
+    val volumeKeyTrigger: Boolean = false
 )
 
 data class CaptureSessionState(

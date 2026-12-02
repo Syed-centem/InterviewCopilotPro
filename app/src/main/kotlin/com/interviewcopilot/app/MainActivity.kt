@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -44,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -51,9 +54,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.interviewcopilot.app.theme.InterviewCopilotOledTheme
+import com.interviewcopilot.core.audio.CopilotCommand
 import com.interviewcopilot.core.audio.InterviewCaptureService
 import com.interviewcopilot.core.audio.MediaProjectionTokenStore
 import com.interviewcopilot.core.audio.SessionBus
+import com.interviewcopilot.core.database.repository.UserPreferencesRepository
 import com.interviewcopilot.feature.history.HistoryScreen
 import com.interviewcopilot.feature.overlay.OverlayService
 import com.interviewcopilot.feature.settings.SettingsScreen
@@ -74,6 +79,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var projectionTokenStore: MediaProjectionTokenStore
     @Inject lateinit var sessionBus: SessionBus
+    @Inject lateinit var prefsRepository: UserPreferencesRepository
+
+    private var volumeTriggerEnabled = false
 
     private val audioPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -108,6 +116,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        lifecycleScope.launch {
+            prefsRepository.preferences.collect { prefs ->
+                volumeTriggerEnabled = prefs.volumeKeyTrigger
+            }
+        }
 
         setContent {
             InterviewCopilotOledTheme {
@@ -280,6 +293,17 @@ class MainActivity : ComponentActivity() {
         } else {
             startService(OverlayService.showIntent(this))
         }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (volumeTriggerEnabled &&
+            keyCode == KeyEvent.KEYCODE_VOLUME_DOWN &&
+            sessionBus.captureState.value.isCapturing
+        ) {
+            sessionBus.sendCommand(CopilotCommand.ForceAnswer)
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun openOverlaySettings() {

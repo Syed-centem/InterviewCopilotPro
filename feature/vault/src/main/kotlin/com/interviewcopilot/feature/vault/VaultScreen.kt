@@ -1,5 +1,7 @@
 package com.interviewcopilot.feature.vault
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +24,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,10 +47,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,6 +60,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.interviewcopilot.core.model.StarStory
 import com.interviewcopilot.core.ui.RichAnswerBody
+import kotlinx.coroutines.launch
 
 @Composable
 fun VaultScreen(
@@ -200,6 +206,32 @@ private fun ProfileEditorTab(
         notes = active.companyNotes
     }
 
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var importFeedback by remember { mutableStateOf<String?>(null) }
+
+    val resumePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                importFeedback = "Extracting resume text…"
+                val res = ResumeDocumentParser.extractText(context, uri)
+                res.onSuccess { extracted ->
+                    if (extracted.isNotBlank()) {
+                        resume = extracted
+                        onSave(name, role, extracted, jd, notes)
+                        importFeedback = "Imported ${extracted.length} chars from file ✓"
+                    } else {
+                        importFeedback = "Selected file contained no selectable text."
+                    }
+                }.onFailure { err ->
+                    importFeedback = "Import failed: ${err.localizedMessage}"
+                }
+            }
+        }
+    }
+
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = Color.White,
         unfocusedTextColor = Color(0xFFE2E8F0),
@@ -231,6 +263,25 @@ private fun ProfileEditorTab(
                 modifier = Modifier.fillMaxWidth(),
                 colors = fieldColors
             )
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        resumePicker.launch(arrayOf("application/pdf", "text/plain", "text/markdown"))
+                    }
+                ) {
+                    Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF38BDF8))
+                    Text(" Import Resume (PDF / TXT)", color = Color(0xFF38BDF8), fontSize = 12.sp)
+                }
+            }
+            importFeedback?.let { msg ->
+                Text(msg, color = Color(0xFF34D399), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            }
         }
         item {
             OutlinedTextField(

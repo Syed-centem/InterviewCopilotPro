@@ -158,7 +158,7 @@ private fun splitAnswerSegments(raw: String): List<AnswerSegment> {
     return if (out.isEmpty()) listOf(AnswerSegment(isCode = false, content = raw)) else out
 }
 
-private fun formatSpokenAnnotatedString(text: String): AnnotatedString = buildAnnotatedString {
+internal fun formatSpokenAnnotatedString(text: String): AnnotatedString = buildAnnotatedString {
     val lines = text.lines()
     lines.forEachIndexed { idx, rawLine ->
         val trimmed = rawLine.trimStart()
